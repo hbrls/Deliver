@@ -1,0 +1,2 @@
+sqlite:
+  dsn: ${AGENTRQ_SQLITE_DSN}

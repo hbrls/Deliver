@@ -104,7 +104,7 @@ export function useMachines(deps = {}) {
   const enrolCommand = computed(() => {
     if (!enrolmentCode.value?.code) return ''
     const server = origin.value || ''
-    return `agentrqd enroll --server ${server} --code ${enrolmentCode.value.code}`
+    return `agentrqd enroll --server ${server} --code ${enrolmentCode.value.code} --profile=${import.meta.env.ENV} --label=${import.meta.env.ENV}`
   })
 
   // `quiet` re-reads without the loading line, for a refresh the person did not ask for.

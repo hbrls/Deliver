@@ -1,0 +1,2 @@
+sqlite:
+  dsn: ./_storage/agentrq.db

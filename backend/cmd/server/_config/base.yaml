@@ -30,7 +30,7 @@ ssl:
 # SQLite runs on a single host only; more than one instance needs postgres.
 sqlite:
   enabled: ${AGENTRQ_SQLITE_ENABLED:true}
-  dsn: ${AGENTRQ_SQLITE_DSN:./_storage/agentrq.db}
+  dsn: ""
   maxIdleConns: 10
   maxOpenConns: 100
   maxConnLifetime: 1h
