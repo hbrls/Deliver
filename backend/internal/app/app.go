@@ -286,7 +286,7 @@ func New(cfg Config) (*App, error) {
 
 	cfg.App.BaseURL = strings.TrimSuffix(cfg.App.BaseURL, "/")
 	if cfg.App.BaseURL == "" {
-		cfg.App.BaseURL = fmt.Sprintf("http://localhost:%d", cfg.App.Port)
+		cfg.App.BaseURL = fmt.Sprintf("http://127.0.0.1:%d", cfg.App.Port)
 	}
 
 	// Normalize base path: strip trailing slash, ensure leading slash if non-empty.

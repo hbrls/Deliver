@@ -1,0 +1,10 @@
+app:
+  port: ${PORT:3000}
+  baseUrl: ${AGENTRQ_BASE_URL:http://127.0.0.1:3000}
+  domain: ${AGENTRQ_DOMAIN:127.0.0.1}
+
+sqlite:
+  dsn: ./_storage/agentrq.db
+
+storage:
+  dir: ./_storage
