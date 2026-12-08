@@ -1,4 +1,4 @@
-.PHONY: dev backend frontend install stop mocks test fmt hooks remote-claude remote-agy plugin-deepseek wasm-hooks
+.PHONY: dev backend agentrqd build-backend build-agentrqd install stop mocks test fmt hooks remote-claude remote-agy plugin-deepseek wasm-hooks
 
 remote-claude:
 	claude --name agentrq-code --autocompact 400k --dangerously-load-development-channels server:agentrq-0ZzhYQG2qtl
@@ -11,11 +11,15 @@ dev:
 	@echo "Starting AgentRQ Development Environment..."
 	@make -j 2 backend frontend
 
+# Build the backend without starting it
+build-backend:
+	@cd backend/cmd/server && go build -o agentrq_binary main.go
+
 # Start the backend server
 backend:
 	@echo "Starting Backend..."
 	-@lsof -ti:3000,3001 | xargs kill -9 2>/dev/null || true
-	@set -eu; cd backend/cmd/server; mkdir -p _storage; \
+	@set -eu; export ENV=development; cd backend/cmd/server; mkdir -p _storage; \
 		if [ "$${ENV:-development}" = development ] && [ -z "$${AGENTRQ_AUTH_JWT_SECRET:-}" ]; then \
 			if [ ! -s .env.jwt-secret ]; then \
 				(umask 077 && openssl rand -base64 32 > .env.jwt-secret); \
@@ -26,13 +30,24 @@ backend:
 		fi; \
 		go build -o agentrq_binary .; ./agentrq_binary
 
-# Start the frontend dev server
-frontend:
-	@echo "Waiting for backend on port 3000..."
-	@until curl -s http://localhost:3000 > /dev/null; do sleep 1; done
-	@echo "Starting Frontend..."
-	-@lsof -ti:5173 | xargs kill -9 2>/dev/null || true
-	@cd frontend && npm run dev
+# Build agentrqd without starting it
+build-agentrqd:
+	@cd daemon && go build -o agentrqd_binary ./cmd/agentrqd
+
+# Start agentrqd for development
+agentrqd:
+	@echo "Starting agentrqd..."
+	@set -eu; export ENV=development; cd daemon; \
+		go build -o agentrqd_binary ./cmd/agentrqd; \
+		./agentrqd_binary serve --foreground --profile="$${ENV}"
+
+# Disabled: use pnpm --filter frontend run dev.
+# frontend:
+# 	@echo "Waiting for backend on port 3000..."
+# 	@until curl -s http://localhost:3000 > /dev/null; do sleep 1; done
+# 	@echo "Starting Frontend..."
+# 	-@lsof -ti:5173 | xargs kill -9 2>/dev/null || true
+# 	@cd frontend && npm run dev
 
 # Stop all backend and frontend processes
 stop:

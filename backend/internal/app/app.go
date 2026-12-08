@@ -320,7 +320,7 @@ func New(cfg Config) (*App, error) {
 
 	cfg.App.BaseURL = strings.TrimSuffix(cfg.App.BaseURL, "/")
 	if cfg.App.BaseURL == "" {
-		cfg.App.BaseURL = fmt.Sprintf("http://localhost:%d", cfg.App.Port)
+		cfg.App.BaseURL = fmt.Sprintf("http://127.0.0.1:%d", cfg.App.Port)
 	}
 	if cfg.LicenseSvc == nil {
 		cfg.LicenseSvc = license.New(cfg.License, cfg.App.BaseURL, nil)
