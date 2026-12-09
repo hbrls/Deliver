@@ -200,6 +200,9 @@ func parse(raw []byte) ([]entity.AcpRegistryAgent, error) {
 	}
 	agents := make([]entity.AcpRegistryAgent, 0, len(doc.Agents))
 	for _, a := range doc.Agents {
+		if a.ID == "kimi-code" {
+			a.ID = "kimi"
+		}
 		if strings.TrimSpace(a.ID) == "" {
 			continue
 		}

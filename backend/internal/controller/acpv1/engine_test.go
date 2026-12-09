@@ -833,8 +833,21 @@ func TestEngine(t *testing.T) {
 			t.Fatalf("socket closed with %d, want 4003", code)
 		}
 		ctl := a.controlOf("error")
-		if ctl.Error != "auth_required" || !strings.Contains(ctl.Message, "npx -y @agentrq/acp-gateway@latest --login --agent example-agent") {
+		if ctl.Error != "auth_required" || !strings.Contains(ctl.Message, "npx -y @agentrq/acp-gateway@0.5.3 --login --agent example-agent") {
 			t.Fatalf("got %+v, want auth_required naming the login command", ctl)
+		}
+	})
+
+	t.Run("Kilo terminal login uses the local command", func(t *testing.T) {
+		a := startAgentWith(t, &recorder{}, agentOpts{header: map[string]string{"X-AgentRQ-Agent": "kilo"}})
+		a.answer(a.expect("initialize"), `{"protocolVersion":1,"authMethods":[{"id":"api-key","name":"API key","type":"terminal"}]}`)
+		a.fail(a.expect("session/new"), codeAuthRequired, "auth required")
+		if code := a.closeCode(); code != closeAuthRequired {
+			t.Fatalf("socket closed with %d, want 4003", code)
+		}
+		ctl := a.controlOf("error")
+		if ctl.Error != "auth_required" || !strings.Contains(ctl.Message, "npx -y @agentrq/acp-gateway@0.5.3 --login -- /opt/homebrew/bin/kilo acp") {
+			t.Fatalf("got %+v, want local Kilo login command", ctl)
 		}
 	})
 

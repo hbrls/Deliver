@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/agentrq/agentrq/daemon/wire"
@@ -20,18 +21,50 @@ import (
 // decode path can be tested without a network. The real PATH stays behind it
 // so the script's own "#!/bin/sh" and "cat" still resolve; only "npx" itself
 // is shadowed.
-func fakeNpx(t *testing.T, stdout string) {
+func fakeNpx(t *testing.T, stdout string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("fakeNpx writes a POSIX shell script")
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\ncat <<'ACPGATEWAYJSON'\n" + stdout + "\nACPGATEWAYJSON\n"
+	argsFile := filepath.Join(dir, "args")
+	t.Setenv("AGENTRQ_TEST_NPX_ARGS", argsFile)
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$AGENTRQ_TEST_NPX_ARGS\"\ncat <<'ACPGATEWAYJSON'\n" + stdout + "\nACPGATEWAYJSON\n"
 	path := filepath.Join(dir, "npx")
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("write fake npx: %v", err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return argsFile
+}
+
+func TestGatewayLookupsPinTheVersionAndUseLocalAgents(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		agent string
+		want  []string
+	}{
+		{"agents", "", []string{"-y", "@agentrq/acp-gateway@0.5.3", "--list-agents", "--json"}},
+		{"local Kilo models", "kilo", []string{"-y", "@agentrq/acp-gateway@0.5.3", "--list-models", "--json", "--", "/opt/homebrew/bin/kilo", "acp"}},
+		{"local Kimi models", "kimi", []string{"-y", "@agentrq/acp-gateway@0.5.3", "--list-models", "--json", "--", "/Users/shuaizhexu/.kimi-code/bin/kimi", "acp"}},
+		{"other agent models", "codex-acp", []string{"-y", "@agentrq/acp-gateway@0.5.3", "--list-models", "--json", "--agent", "codex-acp"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			argsFile := fakeNpx(t, `{ "agents": [], "models": [] }`)
+			if tc.agent == "" {
+				ListAcpAgents(t.Context())
+			} else {
+				ListAcpModels(t.Context(), t.TempDir(), tc.agent)
+			}
+			data, err := os.ReadFile(argsFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Split(strings.TrimSpace(string(data)), "\n"); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("args = %q, want %q", got, tc.want)
+			}
+		})
+	}
 }
 
 // A missing npx must answer with an empty list, never an error or a panic —
@@ -61,6 +94,15 @@ func TestListAcpAgentsParsesTheGatewaysJSON(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("ListAcpAgents = %+v, want %+v", got, want)
+	}
+}
+
+func TestListAcpAgentsUsesKimiID(t *testing.T) {
+	fakeNpx(t, `{"agents":[{"id":"kimi-code","name":"Kimi Code","runtimes":["binary"]}]}`)
+	got := ListAcpAgents(t.Context())
+	want := []wire.AcpAgent{{ID: "kimi", Name: "Kimi Code", Runtimes: []string{"binary"}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ListAcpAgents = %+v, want %+v", got, want)
 	}
 }
 

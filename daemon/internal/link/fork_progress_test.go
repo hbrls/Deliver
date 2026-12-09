@@ -53,7 +53,7 @@ func TestAForkIsWatchableWhileItsFolderIsMade(t *testing.T) {
 	}, "the checkout was not shown while it ran")
 
 	close(release)
-	waitFor(t, func() bool { return outputContains(b, "&& npx -y @agentrq/acp-gateway@latest") },
+	waitFor(t, func() bool { return outputContains(b, "&& npx -y @agentrq/acp-gateway@0.5.3") },
 		"the agent's command was not shown once the folder was made")
 	if _, err := h.tty.outW.Write([]byte("hello")); err != nil {
 		t.Fatal(err)
@@ -166,6 +166,6 @@ func TestASecondForkStartKeepsTheFirstStream(t *testing.T) {
 	b.send(t, controlFrame(t, wire.OpAttach, wire.KillSession{SessionID: 7}))
 	waitFor(t, func() bool { return outputContains(b, "agentrqd: checking out") }, "the viewer never saw the first launch")
 	close(release)
-	waitFor(t, func() bool { return outputContains(b, "&& npx -y @agentrq/acp-gateway@latest") },
+	waitFor(t, func() bool { return outputContains(b, "&& npx -y @agentrq/acp-gateway@0.5.3") },
 		"the first launch's stream stopped being fed")
 }

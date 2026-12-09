@@ -244,7 +244,11 @@ func (e *engineV1) loginInstructions() string {
 	if agent == "" {
 		agent = "<agent>"
 	}
-	return "the agent needs a terminal login: run npx -y @agentrq/acp-gateway@latest --login --agent " + agent +
+	command := "npx -y @agentrq/acp-gateway@0.5.3 --login --agent " + agent
+	if agent == "kilo" {
+		command = "npx -y @agentrq/acp-gateway@0.5.3 --login -- /opt/homebrew/bin/kilo acp"
+	}
+	return "the agent needs a terminal login: run " + command +
 		" on this machine, then start it again"
 }
 

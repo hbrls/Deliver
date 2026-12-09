@@ -236,8 +236,10 @@ func Resolve(kind Kind, p Params) (Command, error) {
 			return Command{}, fmt.Errorf("%w: acpVersion=%q", ErrBadParameter, p.ACPVersion)
 		}
 		argv := []string{
-			"npx", "-y", "@agentrq/acp-gateway@latest",
-			"--agent", p.Agent,
+			"npx", "-y", "@agentrq/acp-gateway@0.5.3",
+		}
+		if p.Agent != "kilo" && p.Agent != "kimi" {
+			argv = append(argv, "--agent", p.Agent)
 		}
 		if p.Model != "" {
 			argv = append(argv, "--model", p.Model)
@@ -248,6 +250,11 @@ func Resolve(kind Kind, p Params) (Command, error) {
 		}
 		if p.AllowUnverified {
 			argv = append(argv, "--allow-unverified-agent")
+		}
+		if p.Agent == "kilo" {
+			argv = append(argv, "--", "/opt/homebrew/bin/kilo", "acp")
+		} else if p.Agent == "kimi" {
+			argv = append(argv, "--", "/Users/shuaizhexu/.kimi-code/bin/kimi", "acp")
 		}
 		// The gateway reads .mcp.json from its working directory, exactly as
 		// claude-code does — `make remote-agy` works only because it is run
