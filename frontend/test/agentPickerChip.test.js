@@ -160,8 +160,8 @@ describe('the agent picker chip', () => {
     try {
       const form = mount({ variant: 'form', choice: ref(null) })
       await press(form.chip())
-      // Codex, Claude Code and the registry's first four: taller than Codex's three rows.
-      expect(form.q('[data-test=agent-picker]').style.height).toBe(`${44 + 40 * 6}px`)
+      // The connected Codex agent, Kilo and Kimi each occupy a rail tile.
+      expect(form.q('[data-test=agent-picker]').style.height).toBe(`${44 + 40 * 3}px`)
     } finally {
       resetAcpRegistry()
     }
@@ -516,11 +516,11 @@ describe('the agent picker chip in the New Task form', () => {
   })
 
   it('shows a pick for an agent not running, its model by the id it was given', () => {
-    const choice = ref({ agent: 'claude-acp', model: 'opus', effort: 'high' })
+    const choice = ref({ agent: 'kimi', model: 'opus', effort: 'high' })
     const { chip } = mount({ variant: 'form', choice })
     expect(label(chip())).toBe('opus')
-    expect(chip().getAttribute('aria-label')).toBe('Agent: claude-acp · opus')
-    expect(label(mount({ variant: 'form', choice: ref({ agent: 'claude-acp', model: '', effort: '' }) }).chip())).toBe('Default')
+    expect(chip().getAttribute('aria-label')).toBe('Agent: kimi · opus')
+    expect(label(mount({ variant: 'form', choice: ref({ agent: 'kimi', model: '', effort: '' }) }).chip())).toBe('Default')
     // The running agent, on no effort it names yet.
     const unset = { ...WORKSPACE, agentEffort: { ...EFFORT, currentEffort: '' } }
     expect(label(mount({ workspace: unset, variant: 'form' }).chip())).toBe('GPT-5 · Effort')
@@ -529,25 +529,25 @@ describe('the agent picker chip in the New Task form', () => {
   })
 
   it('offers every agent on its rail, a stopped one on its default, and keeps the one picked', async () => {
-    await loadAcpRegistry(async () => ({ agents: [{ id: 'claude-acp', name: 'Claude Agent' }] }))
+    await loadAcpRegistry(async () => ({ agents: [{ id: 'kimi', name: 'Kimi Code' }] }))
     const choice = ref(null)
     const { chip, q } = mount({ variant: 'form', choice })
     await press(chip())
     const rail = [...document.body.querySelectorAll('[data-agent]')].map((b) => b.dataset.agent)
-    expect(rail.slice(0, 3)).toEqual(['codex-acp', 'claude-code', 'claude-acp'])
+    expect(rail.slice(0, 3)).toEqual(['codex-acp', 'kilo', 'kimi'])
     // The running agent is the one on, with its own columns.
     expect(q('[data-agent=codex-acp]').getAttribute('aria-checked')).toBe('true')
     expect(q('[data-effort=high]')).toBeTruthy()
 
-    // Claude Agent, not running here: its default model alone, no effort.
+    // Kimi Code, not running here: its default model alone, no effort.
     expect(document.body.textContent).not.toContain("isn't running here")
-    await press(q('[data-agent=claude-acp]'))
-    expect(document.body.textContent).toContain("Claude Agent isn't running here. The task waits for it, and starts on its default model.")
+    await press(q('[data-agent=kimi]'))
+    expect(document.body.textContent).toContain("Kimi Code isn't running here. The task waits for it, and starts on its default model.")
     expect([...document.body.querySelectorAll('[data-model]')].map((b) => b.dataset.model)).toEqual(['default'])
     expect(q('[data-effort]')).toBeNull()
     await press(chip())
-    // The running agent's effort meant nothing to Claude Agent.
-    expect(choice.value).toEqual({ agent: 'claude-acp', model: '', effort: '' })
+    // The running agent's effort meant nothing to Kimi Code.
+    expect(choice.value).toEqual({ agent: 'kimi', model: '', effort: '' })
     expect(label(chip())).toBe('Default')
     expect(api.setAgentModel).not.toHaveBeenCalled()
     resetAcpRegistry()
@@ -578,7 +578,7 @@ describe('the agent picker chip in the New Task form', () => {
     const { chip } = mount({ workspace: { id: 'ws1', agentConnected: false }, variant: 'form', choice })
     expect(chip().getAttribute('aria-label')).toBe('Agent: Agent · Default')
     await press(chip())
-    expect(document.body.querySelector('[data-agent=claude-code]').getAttribute('aria-checked')).toBe('true')
+    expect(document.body.querySelector('[data-agent=kilo]').getAttribute('aria-checked')).toBe('true')
     await press(chip())
     expect(choice.value).toBe(null)
     expect(mount({ workspace: null, variant: 'form' }).chip()).toBeNull()
@@ -620,12 +620,12 @@ describe('the agent picker chip in the New Task form', () => {
     await loadAcpRegistry(async () => ({ agents: [{ id: 'codex-acp', name: 'Codex' }] }))
     // Claude Code in a terminal: no ACP agent, and no + to add one.
     api.fetchWorkspaceSession.mockResolvedValue(CLAUDE_SESSION)
-    expect(await open(CLAUDE_WS)).toEqual(['codex-acp'])
+    expect(await open(CLAUDE_WS)).toEqual(['kilo', 'kimi'])
     expect(document.body.querySelector('[data-agent=add]')).toBeNull()
     document.body.innerHTML = ''
     // An ACP agent: no Claude Code in a terminal.
     api.fetchWorkspaceSession.mockResolvedValue(null)
-    expect(await open({ ...WORKSPACE, agents: [CODEX] })).toEqual(['claude-code'])
+    expect(await open({ ...WORKSPACE, agents: [CODEX] })).toEqual([])
     document.body.innerHTML = ''
     // Both kinds, or none: every agent.
     expect(await open({ ...WORKSPACE, agents: [CODEX, { agent: 'claude-code', name: 'claude-code' }] })).toEqual([])
@@ -650,7 +650,7 @@ describe('the agent picker chip handing a task off', () => {
     const { chip } = mount({ workspace: TWO, taskAgent: 'codex-acp', staged })
     expect(label(chip())).toBe('GPT-5 · Medium')
     await press(chip())
-    expect(rail()).toEqual(['codex-acp', 'gemini', 'claude-code'])
+    expect(rail()).toEqual(['codex-acp', 'gemini', 'kilo', 'kimi'])
     expect(checked()).toBe('codex-acp')
     expect(document.body.querySelectorAll('[data-test="agent-running"]')).toHaveLength(2)
     expect(document.body.querySelector('[data-agent=gemini]').getAttribute('aria-label')).toBe('Gemini CLI · over ACP · running')
@@ -693,10 +693,10 @@ describe('the agent picker chip handing a task off', () => {
     const staged = ref(null)
     const { chip } = mount({ workspace: TWO, taskAgent: 'codex-acp', staged })
     await press(chip())
-    await press(document.body.querySelector('[data-agent=claude-code]'))
-    expect(note()).toContain("Claude Code isn't running here: Send starts it and hands it this task, on its default model.")
+    await press(document.body.querySelector('[data-agent=kilo]'))
+    expect(note()).toContain("kilo isn't running here: Send starts it and hands it this task, on its default model.")
     await press(chip())
-    expect(staged.value).toEqual({ agent: 'claude-code', model: '', effort: '' })
+    expect(staged.value).toEqual({ agent: 'kilo', model: '', effort: '' })
     await nextTick()
     expect(label(chip())).toBe('Default')
   })
@@ -761,7 +761,7 @@ describe('the agent picker chip handing a task off', () => {
     document.body.innerHTML = ''
     const none = mount({ workspace: { id: 'ws1', agents: [] }, staged: ref(null) })
     await press(none.chip())
-    expect(checked()).toBe('claude-code')
+    expect(checked()).toBe('kilo')
   })
 
   it("says typing into Claude Code's terminal only while it is the agent picked", async () => {
@@ -812,7 +812,7 @@ describe('the agent picker chip with session modes', () => {
     await pick('ask')
     expect(modeNote()).toBe('Q&A mode - no edits or command execution')
     // The columns keep their own height: the row is under them.
-    expect(q('[data-test=agent-picker]').style.height).toBe(`${52 + 29 * 3}px`)
+    expect(q('[data-test=agent-picker]').style.height).toBe(`${44 + 40 * 3}px`)
   })
 
   it('keeps the picked mode for the new task, asking the running agent for nothing', async () => {

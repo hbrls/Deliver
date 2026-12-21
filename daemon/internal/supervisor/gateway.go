@@ -17,7 +17,7 @@ import (
 )
 
 // gatewayNpx is how acp-gateway is started when no program is given.
-var gatewayNpx = []string{"npx", "-y", "@agentrq/acp-gateway@latest"}
+var gatewayNpx = []string{"npx", "-y", "@agentrq/acp-gateway@0.5.3"}
 
 // gatewayProgram is the acp-gateway this machine runs in place of npx, for a
 // machine with no npm registry to fetch it from; blank means npx.

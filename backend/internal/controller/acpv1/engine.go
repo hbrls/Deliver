@@ -251,7 +251,11 @@ func (e *engineV1) loginRequired() error {
 	if agent == "" {
 		agent = "<agent>"
 	}
-	return fmt.Errorf("%w: run npx -y @agentrq/acp-gateway@latest --login --agent %s on this machine, then start it again", errNeedsTerminalLogin, agent)
+	command := "npx -y @agentrq/acp-gateway@0.5.3 --login --agent " + agent
+	if agent == "kilo" {
+		command = "npx -y @agentrq/acp-gateway@0.5.3 --login -- /opt/homebrew/bin/kilo acp"
+	}
+	return fmt.Errorf("%w: run %s on this machine, then start it again", errNeedsTerminalLogin, command)
 }
 
 // attach makes the agent visible: the link first, then everything it reported

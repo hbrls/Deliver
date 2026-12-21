@@ -19,6 +19,8 @@ package supervisor
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 )
 
@@ -247,9 +249,11 @@ func Resolve(kind Kind, p Params) (Command, error) {
 				return Command{}, err
 			}
 		}
-		// A custom agent is started from its own command, which goes last,
-		// after `--`; a registry agent by its id.
-		head, tail := gatewayAgentArgs(p.Profile, p.Agent)
+		// A custom or local agent's command goes last, after `--`.
+		head, tail, err := gatewayAgentArgs(p.Profile, p.Agent)
+		if err != nil {
+			return Command{}, err
+		}
 		argv := append(gatewayArgv(p.Profile), head...)
 		if p.Model != "" {
 			argv = append(argv, "--model", p.Model)
@@ -291,3 +295,19 @@ func DevChannel(p Params) string { return "server:" + p.ServerName }
 // Kinds lists what this daemon will run, for `agentrqd status` and for
 // answering the backend when it asks.
 func Kinds() []Kind { return []Kind{KindClaudeCode, KindACPGateway} }
+
+// localACPCommand keeps launches and model lookups on the same installed CLI.
+func localACPCommand(agent string) ([]string, error) {
+	switch agent {
+	case "kilo":
+		return []string{"/opt/homebrew/bin/kilo", "acp"}, nil
+	case "kimi":
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("supervisor: no home folder for Kimi: %w", err)
+		}
+		return []string{filepath.Join(home, ".kimi-code", "bin", "kimi"), "acp"}, nil
+	default:
+		return nil, nil
+	}
+}

@@ -178,7 +178,7 @@ describe('StartAgentPanel', () => {
     await settle()
     expect(noMachine.at(-1)).toBe(false)
     expect(availability.at(-1)).toBe(true)
-    expect(text()).toContain('Start Claude Code on workshop-pi')
+    expect(text()).toContain('Start kilo on workshop-pi')
     app.unmount()
   })
 
@@ -202,12 +202,12 @@ describe('StartAgentPanel', () => {
     fetchMachines.mockImplementation(() => Promise.resolve({ machines }))
     stream.handler({ type: 'machine.updated', payload: { id: 'm1', version: '0.9.5', online: true } })
     await settle()
-    expect(text()).toContain('Start Claude Code on workshop-pi')
+    expect(text()).toContain('Start kilo on workshop-pi')
 
     stale({ machines: [DOWN] })
     await settle()
     expect(offline.at(-1)).toBeNull()
-    expect(text()).toContain('Start Claude Code on workshop-pi')
+    expect(text()).toContain('Start kilo on workshop-pi')
     app.unmount()
   })
 
@@ -225,7 +225,7 @@ describe('StartAgentPanel', () => {
     expect(noMachine.at(-1)).toBe(false)
     expect(offline.at(-1)).toBeNull()
     expect(availability.at(-1)).toBe(true)
-    expect(text()).toContain('Start Claude Code on workshop-pi')
+    expect(text()).toContain('Start kilo on workshop-pi')
     const before = stream.disconnected
     app.unmount()
     expect(stream.disconnected).toBe(before + 1)
@@ -234,7 +234,7 @@ describe('StartAgentPanel', () => {
   it('offers one folded action naming what it will start, and where', async () => {
     localStorage.clear()
     const { text, el, availability } = await mount({ workspace: WORKSPACE }, [ONLINE])
-    expect(text()).toBe('Start Claude Code on workshop-pi · default model · Change')
+    expect(text()).toBe('Start kilo on workshop-pi · default model · Change')
     expect(el.querySelectorAll('select')).toHaveLength(0)
     expect(availability.at(-1)).toBe(true)
   })
@@ -245,7 +245,7 @@ describe('StartAgentPanel', () => {
     const { el } = await mount({ workspace: WORKSPACE }, [ONLINE])
     el.querySelector('[data-test=start-agent-quick]').click()
     await settle()
-    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ machineId: 'm1', kind: 'claude-code' }))
+    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ machineId: 'm1', kind: 'acp-gateway', agent: 'kilo' }))
     expect(push).toHaveBeenLastCalledWith('/sessions/sess-9')
     localStorage.clear()
   })
@@ -275,7 +275,7 @@ describe('StartAgentPanel', () => {
   // Several machines are a choice left to the person, even when this
   // workspace remembers one of them.
   it('opens the form rather than starting on a remembered machine when there are several', async () => {
-    localStorage.setItem('agentrq:lastLaunch', JSON.stringify({ ws1: { machineId: 'm1', kind: 'claude-code' } }))
+    localStorage.setItem('agentrq:lastLaunch', JSON.stringify({ ws1: { machineId: 'm1', kind: 'acp-gateway', agent: 'kilo' } }))
     const calls = launchAgent.mock.calls.length
     const { el, text } = await mount({ workspace: WORKSPACE }, [ONLINE, SECOND])
     expect(text()).toBe('Start an agent')
@@ -323,8 +323,8 @@ describe('StartAgentPanel', () => {
     expect(el.querySelector('[data-test=start-agent-machine]')).toBeNull()
     expect(el.querySelector('[data-test=start-agent-only-machine]').textContent.trim()).toBe('workshop-pi')
     // No folder field: the agent runs in the workspace's own.
-    expect(el.querySelector('input[type=text]')).toBeNull()
-    expect(el.querySelector('[data-agent=claude-code]').getAttribute('aria-checked')).toBe('true')
+    expect(el.querySelector('input[aria-label="Type a kilo model"]')).toBeTruthy()
+    expect(el.querySelector('[data-agent=kilo]').getAttribute('aria-checked')).toBe('true')
   })
 
   // Whatever the number of machines, the open form keeps one width.
@@ -384,46 +384,38 @@ describe('StartAgentPanel', () => {
     // Where the daemon reports what happened next, and the only place a
     // missing folder or a failed boot is visible.
     const { el, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-    expect(el.querySelector('[data-test=start-agent-start]').textContent.trim()).toBe('Start Claude Code')
+    expect(el.querySelector('[data-test=start-agent-start]').textContent.trim()).toBe('Start kilo')
     await start()
     expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ machineId: 'm1' }))
     expect(push).toHaveBeenCalledWith('/sessions/sess-9')
   })
 
-  it('picks Claude Code\'s model and effort in the picker, and keeps them through another agent', async () => {
+  it('keeps Kilo model and effort through a switch to Kimi', async () => {
     localStorage.clear()
-    const { el, pick, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-    const checked = (attr) => el.querySelector(`[${attr}][aria-checked=true]`)?.getAttribute(attr)
-    expect(checked('data-model')).toBe('default')
-    await pick('[data-model=opus]')
-    await pick('[data-effort=xhigh]')
-    expect(checked('data-model')).toBe('opus')
-    expect(checked('data-effort')).toBe('xhigh')
-
-    // The gateway's agent has no auto-compact, and Claude Code comes back as it was left.
-    await pick('[data-agent=codex-acp]')
-    expect(el.querySelector('[data-test=agent-picker-autocompact]')).toBeNull()
-    await pick('[data-agent=claude-code]')
-    expect(checked('data-model')).toBe('opus')
-
-    await start()
-    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'claude-code', model: 'opus', effort: 'xhigh' }))
-    localStorage.clear()
+    modelsAnswer = { models: [{ id: 'kilo-model', name: 'Kilo Model' }] }
+    try {
+      const { el, pick, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
+      await pick('[data-model=kilo-model]')
+      await pick('[data-effort=xhigh]')
+      await pick('[data-agent=kimi]')
+      expect(el.querySelector('[data-test=agent-picker-autocompact]')).toBeNull()
+      await pick('[data-agent=kilo]')
+      expect(el.querySelector('[data-model=kilo-model]').getAttribute('aria-checked')).toBe('true')
+      await start()
+      expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kilo', model: 'kilo-model', effort: 'xhigh' }))
+    } finally {
+      modelsAnswer = { agent: '', models: [] }
+      localStorage.clear()
+    }
   })
 
-  it('starts Claude Code on a 400k auto-compact window, and sends another when one is picked', async () => {
+  it('starts Kilo over ACP without terminal auto-compact settings', async () => {
     localStorage.clear()
     const { el, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-    const window = el.querySelector('[data-test=agent-picker-autocompact]')
-    expect(window.selectedOptions[0].textContent.trim()).toBe('400k (default)')
-    window.value = '600k'
-    window.dispatchEvent(new Event('change'))
-    await settle()
-
+    expect(el.querySelector('[data-test=agent-picker-autocompact]')).toBeNull()
     await start()
-    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'claude-code', autocompact: '600k' }))
-    // Remembered for this workspace, so its next launch opens on it.
-    expect(JSON.parse(localStorage.getItem('agentrq:lastLaunch')).ws1.params['claude-code'].autocompact).toBe('600k')
+    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kilo' }))
+    expect(launchAgent.mock.lastCall[1]).not.toHaveProperty('autocompact')
     localStorage.clear()
   })
 
@@ -435,8 +427,8 @@ describe('StartAgentPanel', () => {
     ] }
     try {
       const { el, pick, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-      expect(el.querySelector('[data-test=agent-picker-modes]')).toBeNull()
-      await pick('[data-agent=codex-acp]')
+      expect(el.querySelector('[data-test=agent-picker-modes]')).toBeTruthy()
+      await pick('[data-agent=kimi]')
       const row = el.querySelector('[data-test=agent-picker-modes]')
       expect(row.querySelector('input:checked').value).toBe('agent')
       expect(row.querySelector('[data-test=agent-picker-mode-note]').textContent).toBe('Full agent capabilities')
@@ -446,7 +438,7 @@ describe('StartAgentPanel', () => {
       await settle()
       expect(row.querySelector('[data-test=agent-picker-mode-note]').textContent).toBe('Read-only planning')
       await start()
-      expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'codex-acp', mode: 'plan' }))
+      expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kimi', mode: 'plan' }))
     } finally {
       modelsAnswer = { agent: '', models: [] }
       localStorage.clear()
@@ -456,12 +448,12 @@ describe('StartAgentPanel', () => {
   it('the ACP gateway form offers an effort and no protocol, and a launch sends the effort', async () => {
     localStorage.clear()
     const { el, pick, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-    await pick('[data-agent=codex-acp]')
+    await pick('[data-agent=kimi]')
     expect(el.querySelector('#start-agent-acp-version')).toBeNull()
     await pick('[data-effort=xhigh]')
 
     await start()
-    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'codex-acp', effort: 'xhigh' }))
+    expect(launchAgent).toHaveBeenLastCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kimi', effort: 'xhigh' }))
     expect(launchAgent.mock.lastCall[1]).not.toHaveProperty('acpVersion')
     // Remembered for this workspace, so its next launch opens on it.
     expect(JSON.parse(localStorage.getItem('agentrq:lastLaunch')).ws1.params['acp-gateway']).toMatchObject({ effort: 'xhigh' })
@@ -498,15 +490,14 @@ describe('StartAgentPanel', () => {
     })
   })
 
-  it('offers the registry\'s agents on the rail and the machine\'s own under +, and a pick starts it', async () => {
+  it('offers Kilo and Kimi on the rail and other ACP agents under +, and a pick starts it', async () => {
     localStorage.clear()
     const { el, pick, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-    // Claude Code in a terminal, then the registry's agent; the one only this
-    // machine reports is a search away, beside the rail's, marked Added.
-    expect([...el.querySelectorAll('[data-agent]')].map((b) => b.dataset.agent)).toEqual(['claude-code', 'codex-acp', 'add'])
+    // Kilo and Kimi stay on the rail; registry and machine additions are under +.
+    expect([...el.querySelectorAll('[data-agent]')].map((b) => b.dataset.agent)).toEqual(['kilo', 'kimi', 'add'])
     await pick('[data-agent=add]')
     expect([...el.querySelectorAll('[data-add]')].map((b) => b.dataset.add)).toEqual(['codex-acp', 'local-acp'])
-    expect(el.querySelector('[data-add=codex-acp] [data-test=agent-added]')).toBeTruthy()
+    expect(el.querySelector('[data-add=codex-acp] [data-test=agent-added]')).toBeNull()
     await pick('[data-add=local-acp]')
     expect(el.querySelector('[data-agent=local-acp]').getAttribute('aria-checked')).toBe('true')
     expect(recordTelemetry).toHaveBeenCalledWith('ui_acp_agent_pick', 'ws1')
@@ -523,7 +514,7 @@ describe('StartAgentPanel', () => {
     acpAgents = [{ id: 'crow-cli', name: 'crow-cli', runtimes: ['binary'], unverified: true }]
     try {
       const { el, text, pick, start } = await mountOpen({ workspace: WORKSPACE }, [ONLINE])
-      await pick('[data-agent=codex-acp]')
+      await pick('[data-agent=kimi]')
       expect(el.querySelector('#start-agent-allow-unverified')).toBeNull()
 
       await pick('[data-agent=add]')

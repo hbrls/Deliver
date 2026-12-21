@@ -743,21 +743,19 @@ func (ps *WorkspaceServer) publishAgentConnected(connected bool) {
 	})
 }
 
-// IsAgentConnected reports whether an MCP session holds a stream or a native
-// link is attached.
+// IsAgentConnected reports whether an ACP link is attached.
 func (ps *WorkspaceServer) IsAgentConnected() bool {
-	return ps.agentConnections.Load() > 0 || ps.hasAgentLinks()
+	return ps.hasAgentLinks()
 }
 
-// SendChannelNotification delivers a human-originated message to any connected
-// LLM session.
+// SendChannelNotification delivers a human-originated message to one ACP agent.
 //
 // Nothing is reported back about whether anything received it, and nothing
 // should be: a push is the only thing that starts an idle agent, so the caller
 // that matters — the poller — keeps offering the task until the agent takes it
 // and moves it to ongoing, rather than deciding from here whether it landed.
 func (ps *WorkspaceServer) SendChannelNotification(ctx context.Context, taskID int64, content string, attachments ...entity.Attachment) {
-	zlog.Debug().Int64("workspace_id", ps.workspaceID).Int64("task_id", taskID).Msg("send MCP channel notification")
+	zlog.Debug().Int64("workspace_id", ps.workspaceID).Int64("task_id", taskID).Msg("deliver task to ACP agent")
 
 	// A task that names its agent goes to that agent alone, never to another
 	// that happens to be free; one naming none, with several attached, to one.
@@ -772,10 +770,7 @@ func (ps *WorkspaceServer) SendChannelNotification(ctx context.Context, taskID i
 		agentID = ps.takeOverTask(ctx, taskID, agentID)
 	}
 
-	// One native link is offered the task, independently of the MCP
-	// broadcast below: links are this process's own connections and need no
-	// MCP server to reach. Exactly one, so two native agents never run the
-	// same task (an MCP gateway is still broadcast to, as before).
+	// Deliver to exactly one ACP link running the task's chosen agent.
 	if link := ps.pickLinkFor(taskID, agentID); link != nil {
 		link.DeliverTask(ctx, taskID, content, ps.linkAttachments(taskID, attachments)...)
 	}
@@ -959,7 +954,7 @@ func (ps *WorkspaceServer) SendCancelNotification(ctx context.Context, taskID in
 		denied := ps.denyOutstandingRequests(ctx, taskID)
 		zlog.Info().Int64("workspace_id", ps.workspaceID).Int64("task_id", taskID).Int("approvals_denied", denied).
 			Msg("nothing connected can stop a task; refused what it was waiting on instead")
-		idle := denied == 0 && ps.hasAgentLinks() && ps.agentConnections.Load() == 0
+		idle := denied == 0 && ps.hasAgentLinks()
 		return StopOutcome{ApprovalsDenied: denied, NothingRunning: idle}
 	}
 	zlog.Info().Int64("workspace_id", ps.workspaceID).Int64("task_id", taskID).Int("sessions", sent).

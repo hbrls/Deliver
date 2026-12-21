@@ -69,6 +69,11 @@ func gatewayAgents(cmd *exec.Cmd) []wire.AcpAgent {
 	if err := json.Unmarshal(out, &parsed); err != nil {
 		return nil
 	}
+	for i := range parsed.Agents {
+		if parsed.Agents[i].ID == "kimi-code" {
+			parsed.Agents[i].ID = "kimi"
+		}
+	}
 	return parsed.Agents
 }
 
@@ -99,7 +104,10 @@ func ListAcpModels(ctx context.Context, profile, dir, agent string) wire.AcpMode
 	ctx, cancel := context.WithTimeout(ctx, listModelsTimeout)
 	defer cancel()
 	env := gitEnv()
-	head, tail := gatewayAgentArgs(profile, agent)
+	head, tail, err := gatewayAgentArgs(profile, agent)
+	if err != nil {
+		return wire.AcpModelsList{}
+	}
 	args := append(append([]string{"--list-models"}, head...), "--json")
 	cmd := gatewayCommand(ctx, profile, env, append(args, tail...)...)
 	if home, err := os.UserHomeDir(); err == nil {

@@ -16,7 +16,7 @@ import { computed, reactive, ref } from 'vue'
 import * as api from '../api'
 import { TELEMETRY_UI_SPIN_UP } from '../api'
 import {
-  KINDS,
+  DEFAULT_LAUNCH_KIND,
   launchParamsPayload,
   launchStart,
   paramsEligibility,
@@ -81,7 +81,7 @@ export function useSpinUp(deps = {}) {
   const state = reactive({ task: null, workspace: null, x: 0, y: 0, top: 0 })
   const machines = ref([])
   const machineId = ref('')
-  const kind = ref(KINDS[0].id)
+  const kind = ref(DEFAULT_LAUNCH_KIND)
   const params = useKindParams(kind, () => state.workspace?.id)
   const running = ref(false)
   const step = ref('')

@@ -62,9 +62,7 @@ function harness(over = {}) {
     fetchWorkspaces: vi.fn().mockResolvedValue({ workspaces: [{ ...READY_WORKSPACE }] }),
     launchAgent: vi.fn().mockResolvedValue({ session: { id: 's1', status: 'starting' } }),
     measureTerminalSize: vi.fn().mockResolvedValue(MEASURED_SIZE),
-    // Real network otherwise: kind defaults to claude-code, so most tests
-    // never call these, but a few flip to acp-gateway and would hit the real
-    // api.js functions without a stand-in.
+    // Keep ACP suggestions local to the test.
     fetchAcpAgents: vi.fn().mockResolvedValue({ agents: [] }),
     fetchAcpModels: vi.fn().mockResolvedValue({ agent: '', models: [] }),
     ...over.deps,
@@ -612,6 +610,7 @@ describe('lastAcpGatewayChoice / rememberAcpGatewayChoice', () => {
     const h = harness()
     await h.l.load()
     h.l.workspaceId.value = 'ws1'
+    h.l.kind.value = 'claude-code'
     await h.l.launch()
     expect(lastAcpGatewayChoice()).toBeNull()
   })
@@ -633,6 +632,7 @@ describe('acp-gateway suggestions', () => {
   // are asked for as soon as there is a machine.
   it('asks while the kind is claude-code too', async () => {
     const h = harness()
+    h.l.kind.value = 'claude-code'
     await flush()
     expect(h.deps.fetchAcpAgents).toHaveBeenCalledWith('m1')
   })
@@ -751,6 +751,17 @@ describe('filterAcpAgents', () => {
 })
 
 describe('launching', () => {
+  it('keeps ACP when the workspace last launched a terminal agent', async () => {
+    rememberLaunchChoice('ws1', { machineId: 'm1', kind: 'claude-code', params: { model: 'opus' } })
+    const { l, deps } = harness()
+    await l.load()
+    l.workspaceId.value = 'ws1'
+    await l.launch()
+    expect(deps.launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kilo' }))
+    expect(deps.launchAgent.mock.calls[0][1]).not.toHaveProperty('model')
+    localStorage.clear()
+  })
+
   it('sends the machine, the kind and a usable terminal size', async () => {
     const h = harness()
     await h.l.load()
@@ -760,7 +771,8 @@ describe('launching', () => {
     expect(session.id).toBe('s1')
     expect(h.deps.launchAgent).toHaveBeenCalledWith('ws1', {
       machineId: 'm1',
-      kind: 'claude-code',
+      kind: 'acp-gateway',
+      agent: 'kilo',
       cols: MEASURED_SIZE.cols,
       rows: MEASURED_SIZE.rows,
     })
@@ -1001,7 +1013,7 @@ describe('the last launch of each workspace', () => {
     await l.load()
     l.workspaceId.value = 'ws1'
     await l.launch()
-    expect(lastLaunchChoice('ws1')).toEqual({ machineId: 'm1', kind: 'claude-code' })
+    expect(lastLaunchChoice('ws1')).toEqual({ machineId: 'm1', kind: 'acp-gateway' })
   })
 })
 
@@ -1197,6 +1209,7 @@ describe('choosing Claude Code\'s model and effort', () => {
     const h = harness()
     await h.l.load()
     h.l.workspaceId.value = 'ws1'
+    h.l.kind.value = 'claude-code'
     h.l.params.value = { model: ' opus ', effort: 'max' }
     await h.l.launch()
     expect(h.deps.launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'claude-code', model: 'opus', effort: 'max' }))
@@ -1207,6 +1220,7 @@ describe('choosing Claude Code\'s model and effort', () => {
     const h = harness()
     await h.l.load()
     h.l.workspaceId.value = 'ws1'
+    h.l.kind.value = 'claude-code'
     await h.l.launch()
     expect(h.deps.launchAgent.mock.calls[0][1]).not.toHaveProperty('model')
     expect(h.deps.launchAgent.mock.calls[0][1]).not.toHaveProperty('effort')
@@ -1354,6 +1368,7 @@ describe('the models the machine lists for the picked agent', () => {
     let release
     const fetchAcpAgents = vi.fn(() => new Promise((resolve) => (release = resolve)))
     const h = harness({ deps: { fetchAcpAgents } })
+    h.l.kind.value = 'claude-code'
     await flush()
     expect(h.l.kind.value).toBe('claude-code')
     expect(fetchAcpAgents).toHaveBeenCalledWith('m1')

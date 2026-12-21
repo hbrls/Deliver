@@ -22,7 +22,7 @@
 import { ref, computed } from 'vue'
 import * as api from '../api'
 import {
-  KINDS,
+  DEFAULT_LAUNCH_KIND,
   launchParamsPayload,
   launchStart,
   paramsEligibility,
@@ -118,7 +118,7 @@ export function useWorkspaceAgentLaunch(deps = {}) {
   const reads = freshReads()
 
   const machineId = ref('')
-  const kind = ref(KINDS[0].id)
+  const kind = ref(DEFAULT_LAUNCH_KIND)
   const params = useKindParams(kind, () => workspace?.value?.id)
 
   const { acpAgents, agentsLoaded, acpModels, acpModes, acpCurrentMode, modelsLoading, claudeModels, pickAcpAgent, unverifiedAgent } = useAcpGatewaySuggestions({

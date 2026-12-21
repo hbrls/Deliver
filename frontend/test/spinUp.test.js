@@ -101,7 +101,7 @@ describe('useSpinUp: opening', () => {
     const { spin } = setup();
     await spin.open(task, parent);
     expect(spin.machineId.value).toBe('');
-    expect(spin.kind.value).toBe('claude-code');
+    expect(spin.kind.value).toBe('acp-gateway');
     expect(spin.blockers.value[0].reason).toBe('Pick a machine to run on.');
     expect(spin.canRun.value).toBe(false);
   });
@@ -164,11 +164,11 @@ describe('useSpinUp: running', () => {
 
     expect(deps.forkWorkspace).toHaveBeenCalledWith('p1', { name: 'fix-the-login-page' });
     expect(deps.moveTask).toHaveBeenCalledWith('p1', 't1', 'f1');
-    expect(deps.launchAgent).toHaveBeenCalledWith('f1', { machineId: 'm1', kind: 'claude-code', cols: 80, rows: 24 });
+    expect(deps.launchAgent).toHaveBeenCalledWith('f1', { machineId: 'm1', kind: 'acp-gateway', agent: 'kilo', cols: 80, rows: 24 });
     expect(deps.recordTelemetry).toHaveBeenCalledWith('ui_spin_up', 'p1');
     expect(result).toEqual({ task, fork: { id: 'f1', name: 'fix-the-login-page' }, session: { id: 's1' } });
-    expect(lastLaunchChoice('p1')).toEqual({ machineId: 'm1', kind: 'claude-code' });
-    expect(lastLaunchChoice('f1')).toEqual({ machineId: 'm1', kind: 'claude-code' });
+    expect(lastLaunchChoice('p1')).toEqual({ machineId: 'm1', kind: 'acp-gateway' });
+    expect(lastLaunchChoice('f1')).toEqual({ machineId: 'm1', kind: 'acp-gateway' });
     expect(spin.state.task).toBe(null);
     expect(spin.running.value).toBe(false);
   });
@@ -176,6 +176,7 @@ describe('useSpinUp: running', () => {
   it('launches Claude Code with the model chosen for it, and remembers that too', async () => {
     const { spin, deps } = setup({ fetchMachines: vi.fn(() => Promise.resolve({ machines: [M1] })) });
     await spin.open(task, parent);
+    spin.kind.value = 'claude-code';
     spin.params.value = { model: 'opus' };
     await spin.run();
     expect(deps.launchAgent).toHaveBeenCalledWith('f1', { machineId: 'm1', kind: 'claude-code', cols: 80, rows: 24, model: 'opus' });
@@ -253,7 +254,7 @@ describe('useSpinUp: running', () => {
 describe('useSpinUp: defaults', () => {
   it('builds on the real API when nothing is replaced, and asks the gateway about the parent\'s folder', async () => {
     const spin = useSpinUp();
-    expect(spin.kind.value).toBe('claude-code');
+    expect(spin.kind.value).toBe('acp-gateway');
     expect(spin.canRun.value).toBe(false);
 
     const { spin: gw, deps } = setup({ fetchMachines: vi.fn(() => Promise.resolve({ machines: [M1] })) });

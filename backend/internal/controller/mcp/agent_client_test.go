@@ -14,9 +14,7 @@ import (
 	"github.com/agentrq/agentrq/backend/internal/service/eventbus"
 )
 
-// connectedIdentityServer is a workspace with a session attached and its
-// connection counted, which is what AgentClient requires before it says
-// anything at all.
+// connectedIdentityServer is a workspace with a live MCP tool connection.
 func connectedIdentityServer(t *testing.T, clientName string) (*WorkspaceServer, string, func()) {
 	t.Helper()
 	replies := 0
@@ -27,59 +25,15 @@ func connectedIdentityServer(t *testing.T, clientName string) (*WorkspaceServer,
 	return ps, sessionID, streamFor(ps, sessionID)
 }
 
-// What is attached to a workspace comes off the live session rather than a
-// cached notification, so unlike the models and commands beside it there is no
-// way for this to describe a client that has gone.
+// Tool identities never identify execution agents; ACP links do.
 
 func TestAgentClient(t *testing.T) {
-	t.Run("names a client that is itself the agent", func(t *testing.T) {
-		replies := 0
-		ps := permissionServer(t, &replies)
-		ps.bus = eventbus.New()
-		streamFor(ps, connectedServer(t, ps, "claude-code"))
-
-		got := ps.AgentClient()
-		if got == nil {
-			t.Fatal("AgentClient() = nil with a session attached")
-		}
-		if got.Name != "claude-code" {
-			t.Errorf("Name = %q, want claude-code", got.Name)
-		}
-		if got.Version != "0" {
-			t.Errorf("Version = %q, want the version the client sent", got.Version)
-		}
-	})
-
-	t.Run("has nothing to report when the attached client named nobody", func(t *testing.T) {
-		// The loop runs and finds a session, but nothing worth showing. A name
-		// is the only thing this field is for, so an anonymous client is the
-		// same as none.
-		replies := 0
-		ps := permissionServer(t, &replies)
-		ps.bus = eventbus.New()
-		streamFor(ps, connectedServer(t, ps, ""))
-
-		if got := ps.AgentClient(); got != nil {
-			t.Errorf("AgentClient() = %+v, want nil", got)
-		}
-	})
-
-	t.Run("stops naming a client once its stream has gone", func(t *testing.T) {
-		// An MCP session outlives the stream that carried it, so the session
-		// list still holds the departed gateway. Reported against a workspace
-		// the interface is calling offline, that name is worse than silence.
-		replies := 0
-		ps := permissionServer(t, &replies)
-		ps.bus = eventbus.New()
-		drop := streamFor(ps, connectedServer(t, ps, "claude-code"))
-		if ps.AgentClient() == nil {
-			t.Fatal("expected the client to be named while its stream is up")
-		}
-
-		drop() // the stream goes; the session lingers
-
-		if got := ps.AgentClient(); got != nil {
-			t.Errorf("AgentClient() = %+v after the stream went, want nil", got)
+	t.Run("tool clients do not identify execution agents", func(t *testing.T) {
+		for _, name := range []string{"kimi-code", "kilo", "claude-code", "codex"} {
+			ps, _, _ := connectedIdentityServer(t, name)
+			if got := ps.AgentClient(); got != nil {
+				t.Errorf("AgentClient = %+v for tool client %q", got, name)
+			}
 		}
 	})
 
@@ -233,7 +187,7 @@ func TestStreamingSessionCounting(t *testing.T) {
 // Several agents can be attached at once; Agents names each, where
 // AgentClient names only the first.
 func TestAgents(t *testing.T) {
-	t.Run("lists an MCP client, then each link that named its agent", func(t *testing.T) {
+	t.Run("lists only ACP links that named their agents", func(t *testing.T) {
 		replies := 0
 		ps := permissionServer(t, &replies)
 		ps.bus = eventbus.New()
@@ -246,7 +200,7 @@ func TestAgents(t *testing.T) {
 		ps.HandleAgentIdentity(context.Background(), "acp1:c", agentlink.IdentityReport{Agent: "gemini", Name: "gemini-cli"})
 
 		got := ps.Agents()
-		want := []string{"claude-code", "codex-acp", "gemini"}
+		want := []string{"codex-acp", "gemini"}
 		if len(got) != len(want) {
 			t.Fatalf("Agents() = %+v, want %v", got, want)
 		}
@@ -255,7 +209,7 @@ func TestAgents(t *testing.T) {
 				t.Errorf("Agents()[%d].Agent = %q, want %q", i, a.Agent, want[i])
 			}
 		}
-		if got[1].Title != "Codex" || got[2].Name != "gemini-cli" {
+		if got[0].Title != "Codex" || got[1].Name != "gemini-cli" {
 			t.Errorf("Agents() = %+v, want each as it named itself", got)
 		}
 	})

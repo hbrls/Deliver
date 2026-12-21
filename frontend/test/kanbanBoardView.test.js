@@ -747,7 +747,7 @@ describe('Spin up on a card', () => {
     await settle()
     expect(forkWorkspace).toHaveBeenCalledWith('ws1', { name: 'task-n1' })
     expect(moveTask).toHaveBeenCalledWith('ws1', 'n1', 'f1')
-    expect(launchAgent).toHaveBeenCalledWith('f1', expect.objectContaining({ machineId: 'm1', kind: 'claude-code' }))
+    expect(launchAgent).toHaveBeenCalledWith('f1', expect.objectContaining({ machineId: 'm1', kind: 'acp-gateway', agent: 'kilo' }))
     expect(push).toHaveBeenCalledWith('/sessions/s1')
     expect(card('Task n1')).toBeUndefined()
     expect(document.body.querySelector('[data-test=spin-up]')).toBe(null)

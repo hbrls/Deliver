@@ -153,6 +153,8 @@ describe('Spin up on a task row', () => {
     const { row } = await mount(PARENT)
     row('Fix login').querySelector('[title="Spin up in a fork"]').click()
     await settle()
+    document.body.querySelector('#spin-up-kind-claude-code').click()
+    await settle()
     expect(document.body.querySelector('#spin-up-agent')).toBe(null)
     const model = document.body.querySelector('#spin-up-model')
     model.value = '4'
@@ -170,7 +172,7 @@ describe('Spin up on a task row', () => {
     const { row } = await mount(PARENT)
     row('Fix login').querySelector('[title="Spin up in a fork"]').click()
     await settle()
-    expect(document.body.querySelector('#spin-up-acp-effort')).toBe(null)
+    expect(document.body.querySelector('#spin-up-acp-effort')).toBeTruthy()
     document.body.querySelector('#spin-up-kind-acp-gateway').click()
     await settle()
     expect(document.body.querySelector('#spin-up-acp-version')).toBe(null)

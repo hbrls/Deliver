@@ -47,12 +47,11 @@ export const KINDS = [
   },
 ]
 
-/**
- * Defaults for the gateway, taken from the repository's own `remote-agy`
- * target so the form opens on something that works rather than on an empty
- * required field.
- */
-export const GATEWAY_DEFAULTS = { model: 'gemini-3.8-flash-high', agent: 'antigravity-acp', effort: '' }
+/** The installed ACP agent to start by default, using its own model choice. */
+export const GATEWAY_DEFAULTS = { model: '', agent: 'kilo', effort: '' }
+
+/** Every launch in this deployment starts an ACP agent. */
+export const DEFAULT_LAUNCH_KIND = 'acp-gateway'
 
 /**
  * The two sliders Claude Code launches with, each a list of steps from left to
@@ -301,15 +300,14 @@ export function lastLaunchChoice(workspaceId) {
 
 /**
  * Where a workspace's launch form opens: on its last machine while that is
- * still online, else on the only one online, and on its last kind whichever
- * machine it lands on, since the agent it runs is the workspace's choice.
+ * still online, else on the only one online, always using ACP.
  * `kind` is null for a workspace never launched from this browser.
  */
 export function launchStart(workspaceId, online) {
   const last = lastLaunchChoice(workspaceId)
   let machineId = online.length === 1 ? online[0].id : ''
   if (last && online.some((m) => m.id === last.machineId)) machineId = last.machineId
-  return { machineId, kind: last?.kind ?? null }
+  return { machineId, kind: last ? DEFAULT_LAUNCH_KIND : null }
 }
 
 /**
@@ -809,14 +807,14 @@ export function useAgentLaunch(deps = {}) {
   const launching = ref(false)
 
   const workspaceId = ref('')
-  const kind = ref(KINDS[0].id)
+  const kind = ref(DEFAULT_LAUNCH_KIND)
   const params = useKindParams(kind, () => workspaceId.value)
-  // The machine is this page's; the kind is the workspace's last one.
+  // Keep ACP when a workspace has a launch remembered from an older build.
   watch(
     workspaceId,
     (id) => {
       const last = lastLaunchChoice(id)
-      if (last) kind.value = last.kind
+      if (last) kind.value = DEFAULT_LAUNCH_KIND
     },
     { flush: 'sync' }
   )

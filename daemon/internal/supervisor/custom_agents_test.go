@@ -7,6 +7,7 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -281,15 +282,57 @@ func TestACustomAgentLaunchesFromItsCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"npx", "-y", "@agentrq/acp-gateway@latest", "--model", "m1", "--effort", "high", "--mode", "plan",
+	want := []string{"npx", "-y", "@agentrq/acp-gateway@0.5.3", "--model", "m1", "--effort", "high", "--mode", "plan",
 		"--", abs("bub-acp-server"), "--stdio"}
 	if !reflect.DeepEqual(cmd.Argv, want) {
 		t.Errorf("argv = %q, want %q", cmd.Argv, want)
 	}
 	// Any other id is still the registry's.
 	cmd, _ = Resolve(KindACPGateway, Params{Profile: me, Agent: "codex-acp", AllowUnverified: true})
-	if want := []string{"npx", "-y", "@agentrq/acp-gateway@latest", "--agent", "codex-acp", "--allow-unverified-agent"}; !reflect.DeepEqual(cmd.Argv, want) {
+	if want := []string{"npx", "-y", "@agentrq/acp-gateway@0.5.3", "--agent", "codex-acp", "--allow-unverified-agent"}; !reflect.DeepEqual(cmd.Argv, want) {
 		t.Errorf("argv = %q, want %q", cmd.Argv, want)
+	}
+}
+
+func TestLocalAgentsRespectProfileCommandsAndGateway(t *testing.T) {
+	for _, agent := range []string{"kilo", "kimi"} {
+		for _, custom := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/custom=%t", agent, custom), func(t *testing.T) {
+				useAgentsFile(t)
+				useGatewayDir(t)
+				gw := gatewayScript(t)
+				if err := SetProfileGateway(me, gw); err != nil {
+					t.Fatal(err)
+				}
+				home := t.TempDir()
+				t.Setenv("HOME", home)
+				t.Setenv("USERPROFILE", home)
+				command := []string{"/opt/homebrew/bin/kilo", "acp"}
+				if agent == "kimi" {
+					command = []string{filepath.Join(home, ".kimi-code", "bin", "kimi"), "acp"}
+				}
+				if custom {
+					command = []string{abs("my-" + agent), "--stdio"}
+					mustSave(t, wire.CustomAgent{ID: agent, Command: command})
+					// A custom Kimi command does not need the built-in home path.
+					t.Setenv("HOME", "")
+					t.Setenv("USERPROFILE", "")
+				}
+				cmd, err := Resolve(KindACPGateway, Params{Profile: me, Agent: agent, Mode: "plan", AllowUnverified: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				want := append([]string{gw, "--mode", "plan", "--"}, command...)
+				if !reflect.DeepEqual(cmd.Argv, want) {
+					t.Errorf("argv = %q, want %q", cmd.Argv, want)
+				}
+				got := ListAcpModels(t.Context(), me, t.TempDir(), agent)
+				wantModel := strings.Join(append([]string{"--list-models", "--json", "--"}, command...), " ")
+				if len(got.Models) != 1 || got.Models[0].ID != wantModel {
+					t.Errorf("models = %+v, want command %q", got.Models, wantModel)
+				}
+			})
+		}
 	}
 }
 
@@ -333,11 +376,11 @@ func TestACustomAgentsModelsAreAskedOfItsCommand(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	got := ListAcpModels(context.Background(), me, t.TempDir(), "bub")
-	if len(got.Models) != 1 || got.Models[0].ID != "-y @agentrq/acp-gateway@latest --list-models --json -- "+abs("bub-acp-server")+" --stdio" {
+	if len(got.Models) != 1 || got.Models[0].ID != "-y @agentrq/acp-gateway@0.5.3 --list-models --json -- "+abs("bub-acp-server")+" --stdio" {
 		t.Errorf("models = %+v", got.Models)
 	}
 	got = ListAcpModels(context.Background(), me, t.TempDir(), "gemini")
-	if len(got.Models) != 1 || got.Models[0].ID != "-y @agentrq/acp-gateway@latest --list-models --agent gemini --json" {
+	if len(got.Models) != 1 || got.Models[0].ID != "-y @agentrq/acp-gateway@0.5.3 --list-models --agent gemini --json" {
 		t.Errorf("models = %+v", got.Models)
 	}
 }

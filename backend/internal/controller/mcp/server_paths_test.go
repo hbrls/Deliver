@@ -20,12 +20,10 @@ import (
 	"github.com/agentrq/agentrq/backend/internal/controller/agentlink"
 	entity "github.com/agentrq/agentrq/backend/internal/data/entity/crud"
 	"github.com/agentrq/agentrq/backend/internal/data/model"
-	"github.com/agentrq/agentrq/backend/internal/service/auth"
 	"github.com/agentrq/agentrq/backend/internal/service/eventbus"
 	"github.com/agentrq/agentrq/backend/internal/service/mcp"
 	mock_auth "github.com/agentrq/agentrq/backend/internal/service/mocks/auth"
 	mock_idgen "github.com/agentrq/agentrq/backend/internal/service/mocks/idgen"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/golang/mock/gomock"
 	"github.com/mustafaturan/monoflake"
 )
@@ -578,23 +576,8 @@ func TestHandleCustomNotification_DropsABodyThatIsNotJSON(t *testing.T) {
 	}
 }
 
-// A push goes to each session, noting which ones hold a valid token.
-func TestSendChannelNotification_EverySession(t *testing.T) {
-	ps := pushServer(t)
-	ctrl := gomock.NewController(t)
-	tokens := mock_auth.NewMockTokenService(ctrl)
-	tokens.EXPECT().ValidateToken("a-session-id-longer-than-twelve").
-		Return(&auth.Claims{RegisteredClaims: jwt.RegisteredClaims{Subject: "user-1"}}, nil).Times(1)
-	ps.tokenSvc = tokens
-	namedSession(t, ps, "a-session-id-longer-than-twelve")
-
-	ps.SendChannelNotification(context.Background(), 7, "next task")
-}
-
-// A session whose client holds no push stream takes neither a push nor a
-// verdict. The verdict is held and goes out as soon as the stream opens, and
-// the next push follows it there.
-func TestPush_ToASessionWithNoStream(t *testing.T) {
+// A permission verdict is held until its tool client opens a stream.
+func TestPermissionVerdictWaitsForStream(t *testing.T) {
 	ps := NewWorkspaceServer(
 		1, 0, "user", "http://localhost",
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
@@ -632,7 +615,6 @@ func TestPush_ToASessionWithNoStream(t *testing.T) {
 	post(`{"jsonrpc":"2.0","method":"notifications/initialized"}`, session)
 
 	ctx := context.Background()
-	ps.SendChannelNotification(ctx, 7, "dropped")
 	ps.permissionRequests["req-1"] = session
 	ps.requestTaskIDs["req-1"] = 42
 	if err := ps.SendPermissionVerdict(ctx, 42, "req-1", "allow"); err == nil {
