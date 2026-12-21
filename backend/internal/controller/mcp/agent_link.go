@@ -80,8 +80,7 @@ func (ps *WorkspaceServer) hasAgentLinks() bool {
 // pickLinkFor chooses the one link a task goes to, among those running the
 // agent it names (agentID, 0 for any): the link already holding the task's
 // session, else an idle one (the first when several are), else the first
-// link, else nil. MCP sessions are not chosen between — they are broadcast
-// to, as they always were.
+// link, else nil.
 func (ps *WorkspaceServer) pickLinkFor(taskID, agentID int64) agentlink.Link {
 	var best agentlink.Link
 	bestFree := -1
@@ -100,15 +99,8 @@ func (ps *WorkspaceServer) pickLinkFor(taskID, agentID int64) agentlink.Link {
 	return best
 }
 
-// refreshConnected publishes agent.connected when the combined answer — any
-// MCP stream, or any link — changes, and only then. Holding connectedMu while
-// recomputing is what keeps a stream ending and a link attaching at the same
-// moment from publishing their answers in the wrong order. Lock order is
-// always connectedMu, then linksMu.
-//
-// Every call is an agent arriving or leaving, so the agents list goes out each
-// time, after the lock: an agent of one kind leaving beside another changes it
-// without changing the answer.
+// refreshConnected publishes ACP connectivity changes and the current agents.
+// Lock order is connectedMu, then linksMu.
 func (ps *WorkspaceServer) refreshConnected() {
 	ps.refreshConnectedFlag()
 	ps.publishAgents()

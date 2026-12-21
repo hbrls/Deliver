@@ -128,7 +128,7 @@ func initialize(t *testing.T, p *process, token string) string {
 // The reason sessions are signed: a client keeps its session across a
 // restart. The process that opened it is gone, and a new one, which has
 // never seen it, takes it back when the client reopens its push stream, as
-// the client it was, and serves its calls and its pushes. A call before then
+// the client it was, and serves its tool calls. A call before then
 // is 404, as it always was, so a client whose push stream has given up starts
 // a new session instead of carrying on without one.
 func TestSession_SurvivesARestart(t *testing.T) {
@@ -144,11 +144,10 @@ func TestSession_SurvivesARestart(t *testing.T) {
 		t.Fatalf("a call before the push stream reopened answered %d, want 404", status)
 	}
 
-	pushes := after.open(t, token, session)
+	after.open(t, token, session)
 	ws := after.manager.Get(streamWorkspace, streamUser)
-	waitFor(t, "the restored session to stream", func() bool { return ws.IsAgentConnected() })
-	if agent := ws.AgentClient(); agent == nil || agent.Name != "claude-code" {
-		t.Errorf("the restored session is attached as %+v, want claude-code", agent)
+	if ws.IsAgentConnected() || ws.AgentClient() != nil || len(ws.Agents()) != 0 {
+		t.Fatal("restored tool session was listed as an ACP execution agent")
 	}
 
 	status, _, msg := after.post(t, token, session, call)
@@ -159,15 +158,6 @@ func TestSession_SurvivesARestart(t *testing.T) {
 		t.Errorf("tools/call returned %q, want the workspace", text)
 	}
 
-	ws.SendChannelNotification(context.Background(), 42, "hello after the restart")
-	select {
-	case line := <-pushes:
-		if !strings.Contains(line, `"method":"notifications/claude/channel"`) || !strings.Contains(line, "hello after the restart") {
-			t.Errorf("pushed %s, want the channel notification", line)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the push never reached the restored session")
-	}
 }
 
 // A session id is not a credential: one that verifies is still refused for a

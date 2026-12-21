@@ -1016,7 +1016,7 @@ func TestALaunchShowsItsCommandInTheTerminal(t *testing.T) {
 
 	b.send(t, controlFrame(t, wire.OpAttach, wire.KillSession{SessionID: 7}))
 	waitFor(t, func() bool {
-		return outputContains(b, "&& npx -y @agentrq/acp-gateway@latest --agent a --model m")
+		return outputContains(b, "&& npx -y @agentrq/acp-gateway@0.5.3 --agent a --model m")
 	}, "the command was never shown in the terminal")
 	if len(h.tty.written()) != 0 {
 		t.Errorf("the command reached the terminal's input: %q", h.tty.written())
@@ -1043,7 +1043,7 @@ func TestAnACPV1LaunchStartsTheGateway(t *testing.T) {
 	}
 	b.send(t, controlFrame(t, wire.OpAttach, wire.KillSession{SessionID: 7}))
 	waitFor(t, func() bool {
-		return outputContains(b, "&& npx -y @agentrq/acp-gateway@latest --agent a")
+		return outputContains(b, "&& npx -y @agentrq/acp-gateway@0.5.3 --agent a")
 	}, "the gateway command was never shown in the terminal")
 }
 

@@ -23,7 +23,7 @@ export const CLAUDE_CODE = Object.freeze({ id: 'claude-code', kind: 'terminal', 
  * The ACP agents the rail offers first, after Claude Code, where the registry
  * or the machine has them. Those launched before follow, and + has the rest.
  */
-export const RAIL_FIRST = ['claude-acp', 'codex-acp', 'antigravity-acp', 'kilo', 'opencode']
+export const RAIL_FIRST = ['claude-acp', 'codex-acp', 'kimi', 'kilo', 'opencode']
 
 /** How many agents launched before the rail adds after RAIL_FIRST. */
 export const RAIL_USED = 4
@@ -42,7 +42,7 @@ export function acpAgent(agent) {
  */
 export function railAgents(acpAgents = [], { used = [], picked = [] } = {}) {
   const known = new Map(acpAgents.filter((a) => a?.id).map((a) => [a.id, a]))
-  const rail = [CLAUDE_CODE]
+  const rail = []
   const add = (id) => {
     if (id && !rail.some((a) => a.id === id)) rail.push(acpAgent(known.get(id) ?? { id }))
   }

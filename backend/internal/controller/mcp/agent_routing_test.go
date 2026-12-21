@@ -10,11 +10,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/golang/mock/gomock"
-
 	"github.com/agentrq/agentrq/backend/internal/controller/agentlink"
 	entity "github.com/agentrq/agentrq/backend/internal/data/entity/crud"
-	mock_auth "github.com/agentrq/agentrq/backend/internal/service/mocks/auth"
 )
 
 // namingTasks has ps read each task as naming the agent agentOf gives it, by
@@ -58,19 +55,33 @@ func TestAPushGoesToTheTasksAgent(t *testing.T) {
 	}
 }
 
-// An MCP client is a task's agent by the name it connected with: it hears a
-// task naming it, and not one naming another agent.
-func TestAPushReachesOnlyTheMCPClientsRunningTheTasksAgent(t *testing.T) {
-	ps := pushServer(t)
-	tokens := mock_auth.NewMockTokenService(gomock.NewController(t))
-	// Reached once per session notified: once, for the Claude Code task.
-	tokens.EXPECT().ValidateToken("a-session-id-longer-than-twelve").Return(nil, errNotTheRealThing).Times(1)
-	ps.tokenSvc = tokens
-	namingTasks(ps, &fakeSessions{}, map[int64]string{1: "claude-code", 2: "codex-acp"})
-	namedSession(t, ps, "a-session-id-longer-than-twelve") // Claude Code
-
-	ps.SendChannelNotification(context.Background(), 1, "for Claude Code")
-	ps.SendChannelNotification(context.Background(), 2, "for Codex")
+func TestTasksUseOnlyACPAgents(t *testing.T) {
+	for _, tc := range []struct{ launch, client, name string }{
+		{"kimi", "kimi-code", "Kimi Code CLI"},
+		{"kilo", "kilo", "Kilo"},
+	} {
+		t.Run(tc.launch, func(t *testing.T) {
+			ps, _ := newLinkServer(t)
+			namingTasks(ps, &fakeSessions{}, map[int64]string{1: tc.launch, 2: "other-agent"})
+			streamFor(ps, connectedServer(t, ps, tc.client))
+			if ps.AgentClient() != nil || len(ps.Agents()) != 0 || ps.IsAgentConnected() {
+				t.Fatal("tool connection became an execution agent")
+			}
+			link := &fakeLink{id: "acp1:test", free: 1}
+			ps.AttachAgentLink(link)
+			ctx := context.Background()
+			ps.HandleAgentIdentity(ctx, link.ID(), agentlink.IdentityReport{Agent: tc.launch, Name: tc.name})
+			if got := ps.Agents(); len(got) != 1 || got[0].Agent != tc.launch {
+				t.Fatalf("Agents = %+v, want only the ACP agent", got)
+			}
+			ps.SendChannelNotification(ctx, 1, "task")
+			ps.SendChannelNotification(ctx, 2, "another agent's task")
+			got, _, _ := link.recorded()
+			if len(got) != 1 || got[0] != fmtTask(1, "task") {
+				t.Fatalf("ACP received %v", got)
+			}
+		})
+	}
 }
 
 // The queue passes over a task whose agent is not here, rather than hand it

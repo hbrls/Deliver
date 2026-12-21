@@ -19,6 +19,8 @@ package supervisor
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 )
 
@@ -235,9 +237,15 @@ func Resolve(kind Kind, p Params) (Command, error) {
 		if p.ACPVersion != "" && p.ACPVersion != "1" {
 			return Command{}, fmt.Errorf("%w: acpVersion=%q", ErrBadParameter, p.ACPVersion)
 		}
+		local, err := localACPCommand(p.Agent)
+		if err != nil {
+			return Command{}, err
+		}
 		argv := []string{
-			"npx", "-y", "@agentrq/acp-gateway@latest",
-			"--agent", p.Agent,
+			"npx", "-y", "@agentrq/acp-gateway@0.5.3",
+		}
+		if len(local) == 0 {
+			argv = append(argv, "--agent", p.Agent)
 		}
 		if p.Model != "" {
 			argv = append(argv, "--model", p.Model)
@@ -248,6 +256,10 @@ func Resolve(kind Kind, p Params) (Command, error) {
 		}
 		if p.AllowUnverified {
 			argv = append(argv, "--allow-unverified-agent")
+		}
+		if len(local) != 0 {
+			argv = append(argv, "--")
+			argv = append(argv, local...)
 		}
 		// The gateway reads .mcp.json from its working directory, exactly as
 		// claude-code does — `make remote-agy` works only because it is run
@@ -272,3 +284,19 @@ func DevChannel(p Params) string { return "server:" + p.ServerName }
 // Kinds lists what this daemon will run, for `agentrqd status` and for
 // answering the backend when it asks.
 func Kinds() []Kind { return []Kind{KindClaudeCode, KindACPGateway} }
+
+// localACPCommand keeps launches and model lookups on the same installed CLI.
+func localACPCommand(agent string) ([]string, error) {
+	switch agent {
+	case "kilo":
+		return []string{"/opt/homebrew/bin/kilo", "acp"}, nil
+	case "kimi":
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("supervisor: no home folder for Kimi: %w", err)
+		}
+		return []string{filepath.Join(home, ".kimi-code", "bin", "kimi"), "acp"}, nil
+	default:
+		return nil, nil
+	}
+}

@@ -71,21 +71,7 @@ func (ps *WorkspaceServer) reportedAgent(sessionID string) *agentlink.ClientInfo
 	return nil
 }
 
-// AgentClient reports what is attached to this workspace, or nil when nothing
-// is.
-//
-// The first session that named itself wins. More than one client can attach to
-// a workspace, but the interface has one line to say what is connected, and the
-// session order the server reports is at least stable between two calls — the
-// same reason pickAgentCommands iterates the live list rather than a map.
-//
-// An MCP session that no longer holds a stream is passed over. Sessions linger
-// after their stream drops, so without this the workspace would keep naming an
-// agent that left, beside an "agent offline" indicator.
-//
-// An MCP session is named by its handshake. Native links come after every MCP
-// session, and are named only by what they reported: a link has no handshake
-// of its own to fall back on.
+// AgentClient reports the first attached ACP agent, or nil when none is named.
 func (ps *WorkspaceServer) AgentClient() *agentlink.ClientInfo {
 	_, info := ps.agentSession(0)
 	return info
@@ -105,16 +91,6 @@ func isCLI(info *agentlink.ClientInfo) bool {
 // names, in AgentClient's order, and what it names; any agent's for 0, and ""
 // and nil when there is none.
 func (ps *WorkspaceServer) agentSession(agentID int64) (string, *agentlink.ClientInfo) {
-	if ps.mcpServer != nil {
-		for sess := range ps.mcpServer.Sessions() {
-			if !ps.isStreaming(sess.ID()) {
-				continue
-			}
-			if info := clientInfoFrom(sess.InitializeParams()); info != nil && !isCLI(info) && ps.runsAgent(info, agentID) {
-				return sess.ID(), info
-			}
-		}
-	}
 	for _, id := range ps.linkIDs() {
 		if agent := ps.reportedAgent(id); agent != nil && ps.runsAgent(agent, agentID) {
 			return id, agent
@@ -123,24 +99,10 @@ func (ps *WorkspaceServer) agentSession(agentID int64) (string, *agentlink.Clien
 	return "", nil
 }
 
-// Agents lists every agent attached to this workspace, one per session that
-// named itself, in AgentClient's order: MCP sessions holding a stream, then
-// native links. Several can run at once, each its own agent, so a reader that
-// needs to know which are here, and not only the first, reads this. Each
-// carries what its own session offered, where AgentModels and the like pick
-// one session's for the whole workspace.
+// Agents lists the attached ACP agents in connection order, each with its
+// own models, effort and commands.
 func (ps *WorkspaceServer) Agents() []agentlink.AgentState {
 	var agents []agentlink.AgentState
-	if ps.mcpServer != nil {
-		for sess := range ps.mcpServer.Sessions() {
-			if !ps.isStreaming(sess.ID()) {
-				continue
-			}
-			if info := clientInfoFrom(sess.InitializeParams()); info != nil {
-				agents = append(agents, ps.agentState(sess.ID(), *info))
-			}
-		}
-	}
 	for _, id := range ps.linkIDs() {
 		if agent := ps.reportedAgent(id); agent != nil {
 			agents = append(agents, ps.agentState(id, *agent))

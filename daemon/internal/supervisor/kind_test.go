@@ -6,6 +6,7 @@ package supervisor
 
 import (
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func TestResolveMatchesTheMakeTargets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	want = "npx -y @agentrq/acp-gateway@latest --agent antigravity-acp --model gemini-3.8-flash-high"
+	want = "npx -y @agentrq/acp-gateway@0.5.3 --agent antigravity-acp --model gemini-3.8-flash-high"
 	if got := strings.Join(g.Argv, " "); got != want {
 		t.Errorf("argv = %q, want %q", got, want)
 	}
@@ -39,7 +40,7 @@ func TestResolveMatchesTheMakeTargets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	want = "npx -y @agentrq/acp-gateway@latest --agent crow-cli --allow-unverified-agent"
+	want = "npx -y @agentrq/acp-gateway@0.5.3 --agent crow-cli --allow-unverified-agent"
 	if got := strings.Join(g.Argv, " "); got != want {
 		t.Errorf("argv = %q, want %q", got, want)
 	}
@@ -110,9 +111,63 @@ func TestGatewayWithoutModelIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	want := "npx -y @agentrq/acp-gateway@latest --agent a"
+	want := "npx -y @agentrq/acp-gateway@0.5.3 --agent a"
 	if got := strings.Join(c.Argv, " "); got != want {
 		t.Errorf("argv = %q, want %q", got, want)
+	}
+}
+
+func TestLocalAgentsAlwaysUseTheLocalCommand(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "another user")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	kimi := filepath.Join(home, ".kimi-code", "bin", "kimi")
+	for _, tc := range []struct {
+		name string
+		p    Params
+		want string
+	}{
+		{"default", Params{Agent: "kilo"},
+			"npx -y @agentrq/acp-gateway@0.5.3 -- /opt/homebrew/bin/kilo acp"},
+		{"model and effort stay with the gateway", Params{Agent: "kilo", Model: "provider/model", Effort: "high"},
+			"npx -y @agentrq/acp-gateway@0.5.3 --model provider/model --effort high -- /opt/homebrew/bin/kilo acp"},
+		{"install consent cannot select a registry agent", Params{Agent: "kilo", AllowUnverified: true},
+			"npx -y @agentrq/acp-gateway@0.5.3 --allow-unverified-agent -- /opt/homebrew/bin/kilo acp"},
+		{"Kimi default", Params{Agent: "kimi"},
+			"npx -y @agentrq/acp-gateway@0.5.3 -- " + kimi + " acp"},
+		{"Kimi model and effort stay with the gateway", Params{Agent: "kimi", Model: "provider/model", Effort: "high"},
+			"npx -y @agentrq/acp-gateway@0.5.3 --model provider/model --effort high -- " + kimi + " acp"},
+		{"Kimi install consent cannot select a registry agent", Params{Agent: "kimi", AllowUnverified: true},
+			"npx -y @agentrq/acp-gateway@0.5.3 --allow-unverified-agent -- " + kimi + " acp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd, err := Resolve(KindACPGateway, tc.p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(cmd.Argv, " "); got != tc.want {
+				t.Fatalf("argv = %q, want %q", got, tc.want)
+			}
+			if !cmd.NeedsMCPConfig {
+				t.Error("the local agent still needs its workspace connection")
+			}
+		})
+	}
+}
+
+func TestKimiWithoutHomeRefusesToLaunchOrListModels(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	if _, err := Resolve(KindACPGateway, Params{Agent: "kimi"}); err == nil || !strings.Contains(err.Error(), "no home folder for Kimi") {
+		t.Fatalf("Resolve error = %v, want a missing home error", err)
+	}
+	if got := ListAcpModels(t.Context(), t.TempDir(), "kimi"); got != nil {
+		t.Fatalf("ListAcpModels = %v, want nil without a home folder", got)
+	}
+	for _, agent := range []string{"kilo", "codex-acp"} {
+		if _, err := Resolve(KindACPGateway, Params{Agent: agent}); err != nil {
+			t.Fatalf("Resolve(%q): %v", agent, err)
+		}
 	}
 }
 
@@ -299,13 +354,13 @@ func TestTheGatewayStartsInNativeACPMode(t *testing.T) {
 		want string
 	}{
 		{"blank is v1", Params{Agent: "codex-acp"},
-			"npx -y @agentrq/acp-gateway@latest --agent codex-acp"},
+			"npx -y @agentrq/acp-gateway@0.5.3 --agent codex-acp"},
 		{"v1 passes no flag", Params{Agent: "codex-acp", ACPVersion: "1", Model: "gpt-5"},
-			"npx -y @agentrq/acp-gateway@latest --agent codex-acp --model gpt-5"},
+			"npx -y @agentrq/acp-gateway@0.5.3 --agent codex-acp --model gpt-5"},
 		{"v1 passes the effort", Params{Agent: "claude-acp", ACPVersion: "1", Model: "opus", Effort: "high"},
-			"npx -y @agentrq/acp-gateway@latest --agent claude-acp --model opus --effort high"},
+			"npx -y @agentrq/acp-gateway@0.5.3 --agent claude-acp --model opus --effort high"},
 		{"blank passes the effort too", Params{Agent: "claude-acp", Effort: "high"},
-			"npx -y @agentrq/acp-gateway@latest --agent claude-acp --effort high"},
+			"npx -y @agentrq/acp-gateway@0.5.3 --agent claude-acp --effort high"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, err := Resolve(KindACPGateway, tc.p)

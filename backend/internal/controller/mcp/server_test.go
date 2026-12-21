@@ -66,15 +66,15 @@ func TestWorkspaceServer_Metadata(t *testing.T) {
 }
 
 func TestWorkspaceServer_AgentConnected(t *testing.T) {
-	ps := &WorkspaceServer{}
+	ps, _ := newLinkServer(t)
 	if ps.IsAgentConnected() {
 		t.Error("expected initially not connected")
 	}
-	ps.agentConnections.Store(1)
+	ps.AttachAgentLink(&fakeLink{id: "acp1:test"})
 	if !ps.IsAgentConnected() {
 		t.Error("expected connected")
 	}
-	ps.agentConnections.Store(0)
+	ps.DetachAgentLink(context.Background(), "acp1:test")
 	if ps.IsAgentConnected() {
 		t.Error("expected disconnected")
 	}

@@ -6,6 +6,7 @@ package mcp
 
 import (
 	"context"
+	"github.com/agentrq/agentrq/backend/internal/service/eventbus"
 	"testing"
 )
 
@@ -57,7 +58,8 @@ func TestManager(t *testing.T) {
 	}
 
 	// Test IsAgentConnected - found
-	srv1.agentConnections.Store(1)
+	srv1.bus = eventbus.New()
+	srv1.AttachAgentLink(&fakeLink{id: "acp1:test"})
 	if !m.IsAgentConnected(1) {
 		t.Error("expected true when agent is connected")
 	}

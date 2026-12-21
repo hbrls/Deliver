@@ -17,8 +17,6 @@ import (
 	entity "github.com/agentrq/agentrq/backend/internal/data/entity/crud"
 	"github.com/agentrq/agentrq/backend/internal/service/eventbus"
 	"github.com/agentrq/agentrq/backend/internal/service/mcp"
-	mock_auth "github.com/agentrq/agentrq/backend/internal/service/mocks/auth"
-	"github.com/golang/mock/gomock"
 )
 
 // fakeLink records every call a WorkspaceServer makes on a link.
@@ -172,12 +170,6 @@ func (b *syncBuffer) String() string {
 // session, and returns what that session's client has read so far.
 func withMCPSession(t *testing.T, ps *WorkspaceServer) (string, *syncBuffer) {
 	t.Helper()
-	ctrl := gomock.NewController(t)
-	t.Cleanup(ctrl.Finish)
-	// SendChannelNotification logs each session's auth state.
-	tokenMock := mock_auth.NewMockTokenService(ctrl)
-	tokenMock.EXPECT().ValidateToken(gomock.Any()).Return(nil, errNotTheRealThing).AnyTimes()
-	ps.tokenSvc = tokenMock
 	ps.mcpServer = mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 
 	ctx := context.Background()
@@ -308,7 +300,7 @@ func TestAgentLinks(t *testing.T) {
 		}
 	})
 
-	t.Run("a push reaches the MCP sessions and exactly one link", func(t *testing.T) {
+	t.Run("a push reaches exactly one ACP link and no tool connection", func(t *testing.T) {
 		ps, _ := newLinkServer(t)
 		_, log := withMCPSession(t, ps)
 		first := &fakeLink{id: "acp1:a", free: 1}
@@ -318,12 +310,9 @@ func TestAgentLinks(t *testing.T) {
 
 		ps.SendChannelNotification(context.Background(), 7, "next task")
 
-		deadline := time.Now().Add(2 * time.Second)
-		for channelPushesRead(log) == 0 && time.Now().Before(deadline) {
-			time.Sleep(10 * time.Millisecond)
-		}
-		if n := channelPushesRead(log); n != 1 {
-			t.Fatalf("the MCP client read %d channel pushes, want 1", n)
+		time.Sleep(50 * time.Millisecond)
+		if n := channelPushesRead(log); n != 0 {
+			t.Fatalf("tool client received %d task notifications", n)
 		}
 		if len(first.tasks) != 1 || len(second.tasks) != 0 {
 			t.Fatalf("first got %v and second got %v, want only the first (a tie goes to the first attached)", first.tasks, second.tasks)
@@ -373,18 +362,16 @@ func TestAgentLinks(t *testing.T) {
 		}
 	})
 
-	// Only links connected, none with the task: nothing was running, and the
-	// dashboard may free its composer. An MCP stream beside them may be
-	// working on it unseen, so with one connected nobody says so (#1351).
-	t.Run("Stop that no link had says nothing was running, unless an MCP stream is connected", func(t *testing.T) {
+	// No ACP link holds the task, so a tool stream cannot make it running.
+	t.Run("Stop checks only ACP links even with a tool stream connected", func(t *testing.T) {
 		ps, _ := newLinkServer(t)
 		ps.AttachAgentLink(&fakeLink{id: "acp1:a"})
 		if out := ps.SendCancelNotification(context.Background(), 5); !out.NothingRunning || out.Acted() {
 			t.Fatalf("SendCancelNotification returned %+v, want NothingRunning", out)
 		}
 		ps.agentConnections.Add(1)
-		if out := ps.SendCancelNotification(context.Background(), 5); out.NothingRunning {
-			t.Fatalf("with an MCP stream connected SendCancelNotification returned %+v, want no claim", out)
+		if out := ps.SendCancelNotification(context.Background(), 5); !out.NothingRunning {
+			t.Fatalf("with a tool stream connected SendCancelNotification returned %+v, want NothingRunning", out)
 		}
 	})
 
