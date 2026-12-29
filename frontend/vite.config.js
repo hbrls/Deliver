@@ -91,6 +91,7 @@ export default defineConfig({
   base: '',
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    'import.meta.env.ENV': JSON.stringify(process.env.ENV),
   },
   plugins: [
     vue(),
@@ -117,6 +118,7 @@ export default defineConfig({
     exclude: ['@huggingface/transformers'],
   },
   server: {
+    host: '0.0.0.0',
     port: 5173,
     proxy: {
       // ws: true is what makes the terminal work in dev, and its absence is

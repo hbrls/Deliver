@@ -50,6 +50,8 @@ backend/internal/service/mocks/
 *.db-shm
 *.db-wal
 agentrq.db
+backend/cmd/server/public/
+backend/cmd/server/_storage/queues/
 
 # Project-local generated outputs
 acp-gateway/

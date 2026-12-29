@@ -1,0 +1,14 @@
+app:
+  port: ${PORT:22077}
+  baseUrl: ${AGENTRQ_BASE_URL:http://127.0.0.1:22077}
+  domain: ${AGENTRQ_DOMAIN:127.0.0.1}
+
+sqlite:
+  enabled: true
+  dsn: ${AGENTRQ_SQLITE_DSN}
+
+postgres:
+  enabled: false
+
+storage:
+  dir: ${AGENTRQ_STORAGE_DIR}
