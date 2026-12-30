@@ -30,15 +30,12 @@ import { CLAUDE_CODE_AUTOCOMPACTS, CLAUDE_CODE_MODELS, rememberLaunchChoice, use
 afterEach(() => localStorage.clear())
 
 describe('railAgents', () => {
-  it('leads with Claude Code, then the first few the list has, in their order', () => {
-    const rail = railAgents([{ id: 'opencode', name: 'OpenCode' }, { id: 'codex-acp', name: 'Codex' }, { id: 'goose', name: 'goose' }])
-    expect(rail.map((a) => a.id)).toEqual(['claude-code', 'codex-acp', 'opencode'])
-    expect(rail[0]).toBe(CLAUDE_CODE)
-    expect(rail[1]).toEqual({ id: 'codex-acp', kind: 'acp', name: 'Codex', unverified: false })
-    expect(RAIL_FIRST).toContain('codex-acp')
-    // Google's agent for subscribers since June 2026, in place of Gemini CLI.
-    expect(RAIL_FIRST).toContain('antigravity-acp')
-    expect(RAIL_FIRST).not.toContain('gemini')
+  it('offers Kilo and Kimi first, both over ACP', () => {
+    const rail = railAgents([{ id: 'kimi', name: 'Kimi Code' }, { id: 'kilo', name: 'Kilo' }, { id: 'codex-acp' }])
+    expect(rail.map((a) => a.id)).toEqual(['kilo', 'kimi'])
+    expect(rail[0]).toEqual({ id: 'kilo', kind: 'acp', name: 'Kilo', unverified: false })
+    expect(rail[1]).toEqual({ id: 'kimi', kind: 'acp', name: 'Kimi Code', unverified: false })
+    expect(RAIL_FIRST).toEqual(['kilo', 'kimi'])
   })
 
   it('adds those used before, a few of them, and those picked, each once', () => {
@@ -47,15 +44,15 @@ describe('railAgents', () => {
       used,
       picked: ['', 'mine', 'claude-code', 'goose'],
     })
-    expect(rail.map((a) => a.id)).toEqual(['claude-code', 'codex-acp', 'goose', 'cline', 'junie', 'mine'])
+    expect(rail.map((a) => a.id)).toEqual(['kilo', 'kimi', 'goose', 'codex-acp', 'cline', 'junie', 'mine'])
     expect(used.slice(0, RAIL_USED)).not.toContain('kiro')
     // One the list does not know is named by its id.
     expect(rail.find((a) => a.id === 'mine')).toEqual({ id: 'mine', kind: 'acp', name: 'mine', unverified: false })
     expect(rail.find((a) => a.id === 'goose').unverified).toBe(true)
   })
 
-  it('is Claude Code alone with nothing listed', () => {
-    expect(railAgents()).toEqual([CLAUDE_CODE])
+  it('offers the installed agents before the registry answers', () => {
+    expect(railAgents()).toEqual([acpAgent({ id: 'kilo' }), acpAgent({ id: 'kimi' })])
   })
 })
 
@@ -70,7 +67,7 @@ describe('taskRailAgents', () => {
       null,
     ]
     const rail = taskRailAgents(attached, [{ id: 'codex-acp', name: 'Codex' }], { used: ['goose'], picked: ['', 'kilo'] })
-    expect(rail.map((a) => a.id)).toEqual(['gemini', 'goose', 'mine', 'claude-code', 'codex-acp', 'kilo'])
+    expect(rail.map((a) => a.id)).toEqual(['gemini', 'goose', 'mine', 'claude-code', 'kilo', 'kimi'])
     expect(rail[0]).toEqual({ id: 'gemini', kind: 'acp', name: 'Gemini CLI', running: true })
     expect(rail[1].name).toBe('goose')
     expect(rail[2].name).toBe('mine')
@@ -81,7 +78,7 @@ describe('taskRailAgents', () => {
   })
 
   it('is a launch\'s rail with nothing attached', () => {
-    expect(taskRailAgents()).toEqual([CLAUDE_CODE])
+    expect(taskRailAgents()).toEqual(railAgents())
   })
 })
 
@@ -208,7 +205,7 @@ describe('useLaunchPicker', () => {
     picker.selection.value = { agent: 'codex-acp' }
     picker.selection.value = { agent: 'goose' }
     picker.selection.value = { agent: 'codex-acp' }
-    expect(picker.agents.value.map((a) => a.id)).toEqual(['claude-code', 'codex-acp', 'goose'])
+    expect(picker.agents.value.map((a) => a.id)).toEqual(['kilo', 'kimi', 'goose', 'codex-acp'])
   })
 
   it('lists Claude Code\'s models with its auto-compact, and a gateway agent\'s without', () => {

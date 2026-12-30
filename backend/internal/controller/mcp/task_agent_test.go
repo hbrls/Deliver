@@ -196,12 +196,15 @@ func toolCallFrom(t *testing.T, ps *WorkspaceServer, clientName string) *mcp.Cal
 // agentrq-ws is a tool an agent runs to act for itself, never an agent: a
 // reply or status change it sends on a task is the task's agent's.
 func TestWithTaskAgent_CLICallIsTheTasksAgents(t *testing.T) {
-	// A workspace running codex, then claude-code, and the CLI, with a task
+	// A workspace running two ACP agents and the CLI, with a task
 	// that names taskAgent.
 	setup := func(t *testing.T, taskAgent string) (*WorkspaceServer, *mcp.CallToolRequest) {
 		t.Helper()
 		ps, _, _ := connectedIdentityServer(t, "codex")
-		streamFor(ps, connectSession(t, ps, "claude-code"))
+		attachLink(ps, "acp1:codex")
+		attachLink(ps, "acp1:kimi")
+		ps.HandleAgentIdentity(context.Background(), "acp1:codex", agentlink.IdentityReport{Agent: "codex-acp", Name: "codex"})
+		ps.HandleAgentIdentity(context.Background(), "acp1:kimi", agentlink.IdentityReport{Agent: "kimi", Name: "kimi"})
 		streamFor(ps, connectSession(t, ps, "agentrq-ws"))
 		store := &fakeSessions{}
 		ps.SetAgentSessions(store)
@@ -219,10 +222,10 @@ func TestWithTaskAgent_CLICallIsTheTasksAgents(t *testing.T) {
 	ids := fakeSessions{}
 
 	t.Run("credits the task's agent while it is attached, not the workspace's first", func(t *testing.T) {
-		ps, req := setup(t, "claude-code")
+		ps, req := setup(t, "kimi")
 		got := entity.GetTaskAgent(ps.withTaskAgent(context.Background(), req, 42))
-		if got != (entity.TaskAgent{Name: "claude-code", ID: ids.AgentID("claude-code")}) {
-			t.Errorf("recorded %+v, want claude-code", got)
+		if got != (entity.TaskAgent{Name: "kimi", ID: ids.AgentID("kimi")}) {
+			t.Errorf("recorded %+v, want kimi", got)
 		}
 	})
 

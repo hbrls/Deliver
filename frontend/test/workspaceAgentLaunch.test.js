@@ -489,7 +489,7 @@ describe('useWorkspaceAgentLaunch: acp-gateway suggestions', () => {
     const fetchAcpAgents = vi.fn(() => new Promise((r) => (release = r)))
     const { l } = harness({ deps: { fetchAcpAgents } })
     await l.load()
-    expect(l.canQuickLaunch.value).toBe(true)
+    expect(l.canQuickLaunch.value).toBe(false)
     l.kind.value = 'acp-gateway'
     l.params.value.agent = 'codex-acp'
     await flush()
@@ -577,6 +577,7 @@ describe('useWorkspaceAgentLaunch: acp-gateway suggestions', () => {
   it('does not ask for models while the agent field is blank', async () => {
     const fetchAcpModels = vi.fn()
     const { l } = harness({ deps: { fetchAcpModels } })
+    l.params.value = {}
     await l.load() // machine and workspace are both present
     l.kind.value = 'acp-gateway'
     l.params.value = { ...l.params.value, agent: '' }
@@ -588,6 +589,7 @@ describe('useWorkspaceAgentLaunch: acp-gateway suggestions', () => {
   it('copes with params carrying no agent key at all, not only an empty one', async () => {
     const fetchAcpModels = vi.fn()
     const { l } = harness({ deps: { fetchAcpModels } })
+    l.params.value = {}
     await l.load()
     l.kind.value = 'acp-gateway'
     l.params.value = { model: 'gemini-3.8-flash-high' } // no `agent` property
@@ -615,6 +617,15 @@ describe('useWorkspaceAgentLaunch: acp-gateway suggestions', () => {
 })
 
 describe('useWorkspaceAgentLaunch: launching', () => {
+  it('launches Kimi over ACP after restoring an older terminal launch', async () => {
+    localStorage.setItem('agentrq:lastLaunch', JSON.stringify({ ws1: { machineId: 'm1', kind: 'claude-code' } }))
+    const { l, deps } = harness()
+    await l.load()
+    l.pickAcpAgent('kimi')
+    await l.launch()
+    expect(deps.launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kimi' }))
+  })
+
   it('asks the chosen machine to run the default kind', async () => {
     const { l, deps } = harness()
     await l.load()
@@ -622,7 +633,8 @@ describe('useWorkspaceAgentLaunch: launching', () => {
 
     expect(deps.launchAgent).toHaveBeenCalledWith('ws1', {
       machineId: 'm1',
-      kind: KINDS[0].id,
+      kind: DEFAULT_LAUNCH_KIND,
+      agent: 'kilo',
       cols: MEASURED_SIZE.cols,
       rows: MEASURED_SIZE.rows,
     })
@@ -720,7 +732,7 @@ describe('a fork, and remembering the launch', () => {
     const { l } = harness()
     await l.load()
     await l.launch()
-    expect(lastLaunchChoice('ws1')).toEqual({ machineId: 'm1', kind: 'claude-code' })
+    expect(lastLaunchChoice('ws1')).toEqual({ machineId: 'm1', kind: 'acp-gateway' })
     localStorage.clear()
   })
 
@@ -754,7 +766,7 @@ describe('a fork, and remembering the launch', () => {
     l.machineId.value = 'm1'
     await l.load()
     expect(l.machineId.value).toBe('m1')
-    expect(l.kind.value).toBe(KINDS[0].id)
+    expect(l.kind.value).toBe(DEFAULT_LAUNCH_KIND)
   })
 
   it('lists the registry\'s agents it is handed, and counts a pick for the workspace', async () => {
@@ -796,6 +808,7 @@ describe('useWorkspaceAgentLaunch: Claude Code\'s models', () => {
   it('asks the chosen machine\'s Claude through the gateway, from the workspace\'s folder', async () => {
     const fetchAcpModels = vi.fn().mockResolvedValue({ agent: 'claude-acp', models: REPORTED })
     const { l } = harness({ deps: { fetchAcpModels } })
+    l.kind.value = 'claude-code'
     await l.load()
     await flush()
     expect(fetchAcpModels).toHaveBeenCalledWith(OFFLINE_WORKSPACE.id, READY_MACHINE.id, 'claude-acp')

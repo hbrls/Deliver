@@ -369,7 +369,7 @@ func TestResolveSignsAnAgentIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"npx", "-y", "@agentrq/acp-gateway@latest", "--agent", "antigravity-acp", "--login", "terminal-login", "--allow-unverified-agent"}
+	want := []string{"npx", "-y", "@agentrq/acp-gateway@0.5.8", "--agent", "antigravity-acp", "--login", "terminal-login", "--allow-unverified-agent"}
 	if !slices.Equal(cmd.Argv, want) || cmd.NeedsMCPConfig {
 		t.Errorf("login = %q (mcp %v), want %q", cmd.Argv, cmd.NeedsMCPConfig, want)
 	}

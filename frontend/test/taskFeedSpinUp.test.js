@@ -207,7 +207,17 @@ describe('Spin up on a task row', () => {
     window.value = '600k'
     window.dispatchEvent(new Event('change'))
     await settle()
-    spinUpButton().click()
+    document.body.querySelector('#spin-up-kind-claude-code').click()
+    await settle()
+    expect(document.body.querySelector('#spin-up-agent')).toBe(null)
+    const model = document.body.querySelector('#spin-up-model')
+    model.value = '4'
+    model.dispatchEvent(new Event('input'))
+    const effort = document.body.querySelector('#spin-up-effort')
+    effort.value = '3'
+    effort.dispatchEvent(new Event('input'))
+    await settle()
+    ;[...document.body.querySelectorAll('[data-test=spin-up] button')].find((b) => b.textContent.trim() === 'Spin up').click()
     await settle()
     expect(launchAgent).toHaveBeenCalledWith('f1', body({ kind: 'claude-code', model: 'fable', effort: 'high', autocompact: '600k' }))
   })
@@ -216,7 +226,17 @@ describe('Spin up on a task row', () => {
     await openOn()
     spinUpButton().click()
     await settle()
-    expect(launchAgent).toHaveBeenCalledWith('f1', body({ kind: 'claude-code' }))
+    expect(document.body.querySelector('#spin-up-acp-effort')).toBeTruthy()
+    document.body.querySelector('#spin-up-kind-acp-gateway').click()
+    await settle()
+    expect(document.body.querySelector('#spin-up-acp-version')).toBe(null)
+    const effort = document.body.querySelector('#spin-up-acp-effort')
+    effort.value = '2'
+    effort.dispatchEvent(new Event('input'))
+    await settle()
+    ;[...document.body.querySelectorAll('[data-test=spin-up] button')].find((b) => b.textContent.trim() === 'Spin up').click()
+    await settle()
+    expect(launchAgent).toHaveBeenCalledWith('f1', expect.objectContaining({ kind: 'acp-gateway', effort: 'medium' }))
   })
 
   it('picks an ACP agent on the rail, with the models the machine lists for it, and sends it through the gateway', async () => {

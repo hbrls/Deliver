@@ -299,11 +299,18 @@ func withCustomAgents(profile string, listed []wire.AcpAgent) []wire.AcpAgent {
 	return out
 }
 
-// gatewayAgentArgs is how the gateway is told which agent to run: a registry
-// id, or a custom agent's own command after `--`, which must come last.
-func gatewayAgentArgs(profile, agent string) (head, tail []string) {
+// gatewayAgentArgs prefers the profile's custom command, then a built-in
+// local command, then the registry id. Commands follow `--` and go last.
+func gatewayAgentArgs(profile, agent string) (head, tail []string, err error) {
 	if a, ok := findCustomAgent(profile, agent); ok {
-		return nil, append([]string{"--"}, a.Command...)
+		return nil, append([]string{"--"}, a.Command...), nil
 	}
-	return []string{"--agent", agent}, nil
+	local, err := localACPCommand(agent)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(local) != 0 {
+		return nil, append([]string{"--"}, local...), nil
+	}
+	return []string{"--agent", agent}, nil, nil
 }

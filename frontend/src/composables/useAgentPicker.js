@@ -20,10 +20,10 @@ import { CLAUDE_CODE_AUTOCOMPACTS, CLAUDE_CODE_EFFORTS, lastAgentParams, usedAcp
 export const CLAUDE_CODE = Object.freeze({ id: 'claude-code', kind: 'terminal', name: 'Claude Code' })
 
 /**
- * The ACP agents the rail offers first, after Claude Code, where the registry
- * or the machine has them. Those launched before follow, and + has the rest.
+ * The installed ACP agents offered first. Those launched before follow,
+ * and + can add further ACP agents.
  */
-export const RAIL_FIRST = ['claude-acp', 'codex-acp', 'antigravity-acp', 'kilo', 'opencode']
+export const RAIL_FIRST = ['kilo', 'kimi']
 
 /** How many agents launched before the rail adds after RAIL_FIRST. */
 export const RAIL_USED = 4
@@ -37,16 +37,16 @@ export function acpAgent(agent) {
 }
 
 /**
- * The rail: Claude Code, the first few ACP agents this machine or the
- * registry has, the ones launched before, those picked here, each once.
+ * The rail: the installed ACP agents, those launched before, and those
+ * picked here, each once.
  */
 export function railAgents(acpAgents = [], { used = [], picked = [] } = {}) {
   const known = new Map(acpAgents.filter((a) => a?.id).map((a) => [a.id, a]))
-  const rail = [CLAUDE_CODE]
+  const rail = []
   const add = (id) => {
-    if (id && !rail.some((a) => a.id === id)) rail.push(acpAgent(known.get(id) ?? { id }))
+    if (id && id !== CLAUDE_CODE.id && !rail.some((a) => a.id === id)) rail.push(acpAgent(known.get(id) ?? { id }))
   }
-  RAIL_FIRST.filter((id) => known.has(id)).forEach(add)
+  RAIL_FIRST.forEach(add)
   used.slice(0, RAIL_USED).forEach(add)
   picked.forEach(add)
   return rail

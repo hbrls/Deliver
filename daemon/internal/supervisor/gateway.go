@@ -21,7 +21,7 @@ import (
 )
 
 // gatewayNpx is how acp-gateway is started when no program is given.
-var gatewayNpx = []string{"npx", "-y", "@agentrq/acp-gateway@latest"}
+var gatewayNpx = []string{"npx", "-y", "@agentrq/acp-gateway@0.5.8"}
 
 // Keep in step with @agentrq/acp-gateway's engines.node.
 const gatewayNodeMajor = 22

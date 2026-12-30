@@ -148,14 +148,14 @@ describe('MachineDetailView: starting an agent', () => {
     workspaces = [WORKSPACE, OTHER]
   })
 
-  it('opens the terminal of the Claude Code session it just started', async () => {
+  it('opens the terminal of the Kilo ACP session it just started', async () => {
     const { el, choose, clickStart, clickTab } = await mount()
     await clickTab('New Session')
     await choose('launch-workspace-ws1')
-    expect(el.querySelector('[data-test=launch-start]').textContent.trim()).toBe('Start Claude Code')
+    expect(el.querySelector('[data-test=launch-start]').textContent.trim()).toBe('Start kilo')
     await clickStart()
 
-    expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'claude-code' }))
+    expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kilo' }))
     expect(push).toHaveBeenCalledWith('/sessions/sess-9')
   })
 
@@ -165,13 +165,12 @@ describe('MachineDetailView: starting an agent', () => {
     await clickTab('New Session')
     await choose('launch-workspace-ws1')
 
-    // Codex is on the rail, and under + marked Added beside the agent only this machine lists.
+    // Further ACP agents can be selected from +.
     await choose('[data-agent=add]')
     expect([...el.querySelectorAll('[data-add]')].map((b) => b.dataset.add)).toEqual(['codex-acp', 'crow-cli'])
-    expect(el.querySelector('[data-add=codex-acp] [data-test=agent-added]')).toBeTruthy()
+    expect(el.querySelector('[data-add=codex-acp] [data-test=agent-added]')).toBeNull()
     expect(el.querySelector('[data-add=crow-cli] [data-test=agent-added]')).toBeNull()
-    await choose('[data-agent=add]')
-    await choose('[data-agent=codex-acp]')
+    await choose('[data-add=codex-acp]')
     expect(el.querySelector('[data-agent=codex-acp]').getAttribute('aria-checked')).toBe('true')
     expect(recordTelemetry).toHaveBeenCalledWith('ui_acp_agent_pick', 'ws1')
     expect(el.querySelector('[data-test=launch-start]').textContent.trim()).toBe('Start Codex')
@@ -206,7 +205,7 @@ describe('MachineDetailView: starting an agent', () => {
     const { choose, clickStart, clickTab } = await mount()
     await clickTab('New Session')
     await choose('launch-workspace-ws1')
-    await choose('[data-agent=codex-acp]')
+    await choose('[data-agent=kimi]')
     await clickStart()
 
     expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway' }))
@@ -220,7 +219,7 @@ describe('MachineDetailView: starting an agent', () => {
     const { el, choose, clickStart, clickTab } = await mount()
     await clickTab('New Session')
     await choose('launch-workspace-ws1')
-    await choose('[data-agent=codex-acp]')
+    await choose('[data-agent=kimi]')
     expect(el.querySelector('#launch-acp-version')).toBeNull()
     await choose('[data-effort=max]')
     await clickStart()
@@ -237,7 +236,7 @@ describe('MachineDetailView: starting an agent', () => {
       const { el, choose, clickStart, clickTab } = await mount()
       await clickTab('New Session')
       await choose('launch-workspace-ws1')
-      await choose('[data-agent=codex-acp]')
+      await choose('[data-agent=kimi]')
       const ask = el.querySelector('[data-test=agent-picker-modes] [data-test=agent-picker-mode-ask] input')
       ask.checked = true
       ask.dispatchEvent(new Event('change', { bubbles: true }))
@@ -249,17 +248,22 @@ describe('MachineDetailView: starting an agent', () => {
     }
   })
 
-  it('sends the model and effort chosen in the picker for Claude Code', async () => {
+  it('sends the model and effort chosen in the picker for Kimi', async () => {
     localStorage.clear()
-    const { choose, clickStart, clickTab } = await mount()
-    await clickTab('New Session')
-    await choose('launch-workspace-ws1')
-    await choose('[data-model=haiku]')
-    await choose('[data-effort=low]')
-    await clickStart()
-
-    expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'claude-code', model: 'haiku', effort: 'low' }))
-    localStorage.clear()
+    modelsAnswer = { models: [{ id: 'kimi-model', name: 'Kimi Model' }] }
+    try {
+      const { choose, clickStart, clickTab } = await mount()
+      await clickTab('New Session')
+      await choose('launch-workspace-ws1')
+      await choose('[data-agent=kimi]')
+      await choose('[data-model=kimi-model]')
+      await choose('[data-effort=low]')
+      await clickStart()
+      expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kimi', model: 'kimi-model', effort: 'low' }))
+    } finally {
+      modelsAnswer = { agent: '', models: [] }
+      localStorage.clear()
+    }
   })
 
   it('stays put when the launch was refused', async () => {
@@ -310,7 +314,7 @@ describe('MachineDetailView: starting an agent', () => {
     expect(el.querySelector('[data-test=launch-only-workspace]').textContent).toBe('Ops')
     expect(el.textContent).toMatch(/Ops, your only workspace\./)
     await clickStart()
-    expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'claude-code' }))
+    expect(launchAgent).toHaveBeenCalledWith('ws1', expect.objectContaining({ kind: 'acp-gateway', agent: 'kilo' }))
     // Still picked after the launch clears the form, with no field to pick it again.
     expect(el.textContent).not.toMatch(/No workspace selected/)
   })

@@ -124,7 +124,10 @@ func signInWays(agent string, methods []authMethod) []wire.SignInWay {
 var listAuthMethods = func(ctx context.Context, profile, agent string) ([]authMethod, bool) {
 	ctx, cancel := context.WithTimeout(ctx, listAuthTimeout)
 	defer cancel()
-	head, tail := gatewayAgentArgs(profile, agent)
+	head, tail, err := gatewayAgentArgs(profile, agent)
+	if err != nil {
+		return nil, false
+	}
 	args := append(append([]string{"--list-auth-methods"}, head...), "--json")
 	cmd := gatewayCommand(ctx, profile, gitEnv(), append(args, tail...)...)
 	out, err := cmd.Output()
