@@ -37,11 +37,13 @@ func TestStartAgain_LaunchesWhatEnded(t *testing.T) {
 		make func(...string) (*Launcher, *fakeCrud, *conn)
 		s    entity.SessionView
 		want wire.StartSession
+		// mcp is whether a restart is given the workspace server's address.
+		mcp bool
 	}{
 		{"claude", launcher, entity.SessionView{Kind: "claude-code", Agent: "claude-code", Model: "opus", Effort: "high", Autocompact: "600k", Cols: 120, Rows: 40},
-			wire.StartSession{Kind: "claude-code", Model: "opus", Effort: "high", Autocompact: "600k", Cols: 120, Rows: 40}},
+			wire.StartSession{Kind: "claude-code", Model: "opus", Effort: "high", Autocompact: "600k", Cols: 120, Rows: 40}, true},
 		{"gateway", gatewayLauncher, entity.SessionView{Kind: "acp-gateway", Agent: "codex-acp", Model: "m", Mode: "plan", AllowUnverified: true, Cols: 80, Rows: 24},
-			wire.StartSession{Kind: "acp-gateway", Agent: "codex-acp", Model: "m", Mode: "plan", AllowUnverified: true, ACPVersion: "1", Cols: 80, Rows: 24}},
+			wire.StartSession{Kind: "acp-gateway", Agent: "codex-acp", Model: "m", Mode: "plan", AllowUnverified: true, ACPVersion: "1", Cols: 80, Rows: 24}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l, crud, c := tc.make(wire.CapabilityClaudeOptions, wire.CapabilityAutocompact, wire.CapabilityACPVersion)
@@ -56,8 +58,11 @@ func TestStartAgain_LaunchesWhatEnded(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := c.start(t)
-			if got.MCPURL == "" {
+			if tc.mcp && got.MCPURL == "" {
 				t.Error("it was given no address with a token")
+			}
+			if !tc.mcp && got.MCPURL != "" {
+				t.Errorf("it was given the address %q, want none", got.MCPURL)
 			}
 			got = wire.StartSession{Kind: got.Kind, Agent: got.Agent, Model: got.Model, Effort: got.Effort, Autocompact: got.Autocompact,
 				Mode: got.Mode, AllowUnverified: got.AllowUnverified, ACPVersion: got.ACPVersion, Cols: got.Cols, Rows: got.Rows}

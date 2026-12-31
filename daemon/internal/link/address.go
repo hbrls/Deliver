@@ -13,8 +13,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/agentrq/agentrq/daemon/internal/supervisor"
 )
 
 // Path is the endpoint a daemon connects to.
@@ -48,6 +51,19 @@ func SocketURL(serverURL string) (string, error) {
 	u.RawQuery = ""
 	u.Fragment = ""
 	return u.String(), nil
+}
+
+// A named project server supplies the gateway configuration itself.
+// Otherwise both start and restore use the enrolled backend.
+func (l *Link) acpURL(kind, serverName string, sessionID uint64) string {
+	if kind != string(supervisor.KindACPGateway) || serverName != "" {
+		return ""
+	}
+	q := url.Values{
+		"userId":    {l.Identity.UserID},
+		"sessionId": {strconv.FormatUint(sessionID, 10)},
+	}
+	return strings.TrimSuffix(l.URL, Path) + "/api/acp/v1?" + q.Encode()
 }
 
 // Identity is who the daemon says it is.

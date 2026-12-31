@@ -33,8 +33,11 @@ var parentServerName = regexp.MustCompile(`^agentrq-(workspace|[A-Za-z0-9]{11})$
 // fork's agent would too; the launch writes the fork's own.
 //
 // Best effort: a fork without them still works, so a failure is a notice.
-func copyAgentConfig(from, dir string, out Progress) {
-	err := copyMCPConfig(from, dir)
+func copyAgentConfig(from, dir string, out Progress, includeMCP bool) {
+	var err error
+	if includeMCP {
+		err = copyMCPConfig(from, dir)
+	}
 	if src := filepath.Join(from, claudeDirName); !isHomeClaudeDir(src) {
 		// Its worktrees are whole checkouts other agents made.
 		err = errors.Join(err, copyMissing(src, filepath.Join(dir, claudeDirName), "worktrees"))

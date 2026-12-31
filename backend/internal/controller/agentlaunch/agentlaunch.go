@@ -313,7 +313,6 @@ func (l *Launcher) launch(ctx context.Context, rq Request, wanted func() error, 
 		Kind:            rq.Kind,
 		Dir:             dir,
 		Fork:            fork,
-		ServerName:      mcpServerName,
 		Workspace:       ws.Workspace.Name,
 		Model:           rq.Model,
 		Effort:          rq.Effort,
@@ -330,14 +329,6 @@ func (l *Launcher) launch(ctx context.Context, rq Request, wanted func() error, 
 		return nil, nil
 	}
 
-	// The credential is minted only once everything else has passed: a
-	// token created and then discarded by a later refusal is a token that
-	// existed for no reason.
-	//
-	// Both kinds read it. That is easy to get wrong — the gateway takes
-	// its model and agent on the command line, so it looks self-contained
-	// — and getting it wrong is not subtle from the outside: the gateway
-	// starts, says it cannot find its config, and dies.
 	// Read once: raised meanwhile, the agent is refused and started again.
 	var number int64
 	if l.Number != nil {
@@ -345,14 +336,17 @@ func (l *Launcher) launch(ctx context.Context, rq Request, wanted func() error, 
 			return nil, err
 		}
 	}
-	token, err := l.Tokens.CreateLaunchToken(rq.UserID, rq.WorkspaceID, number)
-	if err != nil {
-		zlog.Error().Err(err).Msg("[launch] mint workspace token")
-		return nil, err
+
+	// The local gateway gets its workspace server in session/new.
+	if rq.Kind != "acp-gateway" || root.IsSupervisor() {
+		token, err := l.Tokens.CreateLaunchToken(rq.UserID, rq.WorkspaceID, number)
+		if err != nil {
+			zlog.Error().Err(err).Msg("[launch] mint workspace token")
+			return nil, err
+		}
+		start.ServerName = mcpServerName
+		start.MCPURL = l.URLs.WorkspaceMCPURL() + "?token=" + token
 	}
-	// The token is a query parameter in the URL, which is why this value
-	// travels in a frame and never in an argv or a log line.
-	start.MCPURL = l.URLs.WorkspaceMCPURL() + "?token=" + token
 
 	// The supervisor workspace works across every other one, and so does a
 	// fork of it, so their agents get the account-wide server as well. The

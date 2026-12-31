@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 	"testing"
 	"time"
@@ -334,8 +335,8 @@ func TestReplacedConnectionSettlesItsIdleTasks(t *testing.T) {
 // endsFor is an Authenticator whose one token stops holding when gone closes.
 type endsFor struct{ gone chan struct{} }
 
-func (endsFor) WorkspaceForToken(context.Context, string) (int64, string, error) {
-	return 100, "user-1", nil
+func (endsFor) WorkspaceForRequest(*http.Request, string) (int64, string, string, error) {
+	return 100, "user-1", "", nil
 }
 func (endsFor) Member(string) (string, bool)                   { return "", true }
 func (a endsFor) Gone(context.Context, string) <-chan struct{} { return a.gone }

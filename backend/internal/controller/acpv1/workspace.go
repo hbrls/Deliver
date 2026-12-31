@@ -6,14 +6,15 @@ package acpv1
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/agentrq/agentrq/backend/internal/controller/agentlink"
 )
 
-// TokenAuth resolves a bearer token to the workspace and user it was minted for. app implements it from the token service and the CRUD controller.
+// TokenAuth resolves the bridge request and supplies the workspace bearer for ACP sessions.
 type TokenAuth interface {
-	WorkspaceForToken(ctx context.Context, token string) (workspaceID int64, userID string, err error)
+	WorkspaceForRequest(r *http.Request, bearer string) (workspaceID int64, userID, token string, err error)
 }
 
 const (

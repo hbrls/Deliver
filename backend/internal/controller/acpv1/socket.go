@@ -53,7 +53,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "a workspace access token is required", http.StatusUnauthorized)
 		return
 	}
-	workspaceID, userID, err := h.Auth.WorkspaceForToken(r.Context(), token)
+	workspaceID, userID, token, err := h.Auth.WorkspaceForRequest(r, token)
 	switch {
 	case errors.Is(err, ErrForbidden):
 		http.Error(w, "no access to this workspace", http.StatusForbidden)

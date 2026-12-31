@@ -21,6 +21,7 @@ import (
 	"github.com/mustafaturan/monoflake"
 
 	"github.com/agentrq/agentrq/backend/internal/controller/acpv1"
+	"github.com/agentrq/agentrq/backend/internal/controller/crud"
 	"github.com/agentrq/agentrq/backend/internal/controller/mcp"
 	"github.com/agentrq/agentrq/backend/internal/data/dataerr"
 	entity "github.com/agentrq/agentrq/backend/internal/data/entity/crud"
@@ -28,8 +29,9 @@ import (
 	"github.com/agentrq/agentrq/backend/internal/service/config"
 )
 
-// fakeACPWorkspaces answers the token check's two questions.
+// fakeACPWorkspaces provides workspace access checks and optional session lookup.
 type fakeACPWorkspaces struct {
+	crud.SessionController
 	noAccess  bool
 	accessErr error
 	getErr    error
@@ -155,6 +157,7 @@ func TestACPTokenAuth(t *testing.T) {
 	})
 
 	t.Run("acpV1Auth maps each failure to acpv1's error", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, acpV1Path, nil)
 		for _, c := range []struct {
 			ws    *fakeACPWorkspaces
 			token string
@@ -165,13 +168,14 @@ func TestACPTokenAuth(t *testing.T) {
 			{&fakeACPWorkspaces{archived: true}, access(t), acpv1.ErrArchived},
 			{&fakeACPWorkspaces{accessErr: errors.New("database unavailable")}, access(t), acpv1.ErrUnavailable},
 		} {
-			if _, _, err := (acpV1Auth{acpTokenAuth{tokens: tokens, workspaces: c.ws}}).WorkspaceForToken(ctx, c.token); !errors.Is(err, c.want) {
-				t.Errorf("WorkspaceForToken returned %v, want %v", err, c.want)
+			if _, _, _, err := (acpV1Auth{acpTokenAuth{tokens: tokens, workspaces: c.ws}}).WorkspaceForRequest(req, c.token); !errors.Is(err, c.want) {
+				t.Errorf("WorkspaceForRequest returned %v, want %v", err, c.want)
 			}
 		}
-		id, got, err := (acpV1Auth{acpTokenAuth{tokens: tokens, workspaces: &fakeACPWorkspaces{}}}).WorkspaceForToken(ctx, access(t))
-		if err != nil || id != 7 || got != user {
-			t.Errorf("WorkspaceForToken gave (%d, %q, %v), want (7, %q, nil)", id, got, err, user)
+		token := access(t)
+		id, got, bearer, err := (acpV1Auth{acpTokenAuth{tokens: tokens, workspaces: &fakeACPWorkspaces{}}}).WorkspaceForRequest(req, token)
+		if err != nil || id != 7 || got != user || bearer != token {
+			t.Errorf("WorkspaceForRequest gave (%d, %q, %v), want (7, %q, nil)", id, got, err, user)
 		}
 	})
 }

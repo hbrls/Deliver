@@ -44,6 +44,8 @@ var (
 
 // Params are the values the backend may influence, and the only ones.
 type Params struct {
+	// ACPURL is supplied by the daemon link for local workspace launches.
+	ACPURL string
 	// Profile is the account the launch is for, whose custom agents an
 	// acp-gateway agent id may name. [Supervisor.Start] sets it.
 	Profile string
@@ -155,10 +157,7 @@ type Command struct {
 	// working directory, and therefore whether the daemon has to write one
 	// before starting it.
 	//
-	// Both kinds do. That is worth saying because it is easy to assume only
-	// claude-code cares — the gateway takes its agent (and optionally a model)
-	// on the command line, so it looks self-contained — and it is not: it
-	// reads the workspace from the same file.
+	// Local ACP uses the user's gateway.json instead.
 	NeedsMCPConfig bool
 	// NeedsClaudeSettings reports whether this kind reads
 	// .claude/settings.local.json, and therefore whether the daemon has to
@@ -253,10 +252,20 @@ func Resolve(kind Kind, p Params) (Command, error) {
 				return Command{}, err
 			}
 		}
-		// A custom agent is started from its own command, which goes last,
-		// after `--`; a registry agent by its id.
-		head, tail := gatewayAgentArgs(p.Profile, p.Agent)
-		argv := append(gatewayArgv(p.Profile), head...)
+		// A custom or local agent's command goes last, after `--`.
+		head, tail, err := gatewayAgentArgs(p.Profile, p.Agent)
+		if err != nil {
+			return Command{}, err
+		}
+		argv := gatewayArgv(p.Profile)
+		if p.ACPURL != "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return Command{}, fmt.Errorf("supervisor: gateway home: %w", err)
+			}
+			argv = append(argv, "--mcp-json", filepath.Join(home, ".agentrq", "gateway.json"), "--acp-url", p.ACPURL)
+		}
+		argv = append(argv, head...)
 		if p.Model != "" {
 			argv = append(argv, "--model", p.Model)
 		}
@@ -281,15 +290,7 @@ func Resolve(kind Kind, p Params) (Command, error) {
 			argv = append(argv, "--auth-method", p.AuthMethod)
 		}
 		argv = append(argv, tail...)
-		// The gateway reads .mcp.json from its working directory, exactly as
-		// claude-code does — `make remote-agy` works only because it is run
-		// from the repository root, which has one. Without it the gateway
-		// starts, prints "Could not find .mcp.json" and dies, which is a
-		// launch that looks like it worked for about a second.
-		return Command{
-			Argv:           argv,
-			NeedsMCPConfig: true,
-		}, nil
+		return Command{Argv: argv, NeedsMCPConfig: p.ACPURL == ""}, nil
 
 	case KindACPLogin:
 		if err := checkParam("agent", p.Agent); err != nil {

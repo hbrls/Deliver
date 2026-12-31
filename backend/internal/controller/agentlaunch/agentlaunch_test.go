@@ -1011,3 +1011,20 @@ func TestSetClaudeOption_TypesNothingItShouldNot(t *testing.T) {
 		})
 	}
 }
+
+func TestGatewayLaunchLeavesWorkspaceCredentialsOnBackend(t *testing.T) {
+	for _, agent := range []string{"kimi", "kilo"} {
+		t.Run(agent, func(t *testing.T) {
+			l, _, c := gatewayLauncher()
+			l.Tokens = nil
+			rq := request("acp-gateway")
+			rq.Agent = agent
+			if _, err := l.Launch(t.Context(), rq); err != nil {
+				t.Fatal(err)
+			}
+			if start := c.start(t); start.ServerName != "" || start.MCPURL != "" || start.CoreMCPURL != "" {
+				t.Fatal("expected a local launch without MCP credentials")
+			}
+		})
+	}
+}

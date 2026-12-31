@@ -349,3 +349,35 @@ func TestALoginsReportsSayItIsALogin(t *testing.T) {
 		t.Errorf("failed = %+v", got)
 	}
 }
+
+func TestLocalACPUsesUserGatewayConfigWithoutProjectWrites(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, agent := range []string{"kimi", "kilo"} {
+		t.Run(agent, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.Mkdir(filepath.Join(dir, ".git"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			st := &recordingStarter{}
+			s := New(st.start, 0, 0)
+			rep := &recordingReporter{}
+			const endpoint = "ws://127.0.0.1:1234/api/acp/v1?sessionId=7&userId=u1"
+			req := wire.StartSession{SessionID: 7, Kind: string(KindACPGateway), Agent: agent, Dir: dir}
+			if err := s.HandleStart(t.Context(), "work", req, rep, endpoint); err != nil {
+				t.Fatal(err)
+			}
+			rep.waitFor(t, string(StateRunning))
+			defer s.Kill(7)
+			argv := st.specs[0].Argv
+			i := slices.Index(argv, "--mcp-json")
+			if i < 0 || i+4 > slices.Index(argv, "--") || !slices.Equal(argv[i:i+4], []string{"--mcp-json", filepath.Join(home, ".agentrq", "gateway.json"), "--acp-url", endpoint}) {
+				t.Fatalf("argv = %q", argv)
+			}
+			if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 || entries[0].Name() != ".git" {
+				t.Fatalf("project folder = %v, %v", entries, err)
+			}
+		})
+	}
+}

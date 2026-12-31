@@ -926,10 +926,6 @@ func (l *Link) start(ctx context.Context, conn *Conn, c wire.Control) {
 		l.Log.Warn("unreadable start request", "error", err)
 		return
 	}
-	if req.Fork == nil && supervisor.Kind(req.Kind) == supervisor.KindClaudeCode {
-		l.launch(ctx, conn, c, req, nil)
-		return
-	}
 	// Its own goroutine: a fork's first launch makes its folder, a gateway's
 	// asks Node its version, and every session on the machine rides this
 	// socket. The next frame may be this session's stop, so it is read only
@@ -938,13 +934,13 @@ func (l *Link) start(ctx context.Context, conn *Conn, c wire.Control) {
 	reserved := sync.OnceFunc(func() { close(held) })
 	go func() {
 		defer reserved()
-		l.launch(ctx, conn, c, req, reserved)
+		l.launch(ctx, conn, req, reserved)
 	}()
 	<-held
 }
 
 // launch starts a session; reserved, when given, is called once it is held.
-func (l *Link) launch(ctx context.Context, conn *Conn, c wire.Control, req wire.StartSession, reserved func()) {
+func (l *Link) launch(ctx context.Context, conn *Conn, req wire.StartSession, reserved func()) {
 	// Wrapped so the reason a start was refused can be logged here as well as
 	// sent. The supervisor reports it and then returns nil, which is right for
 	// the connection and useless to the person at the machine.
@@ -963,7 +959,8 @@ func (l *Link) launch(ctx context.Context, conn *Conn, c wire.Control, req wire.
 			rep.progress = &terminalProgress{pump: p, log: l.Log}
 		}
 	}
-	err := l.Supervisor.Handle(ctx, l.Profile, c, rep)
+	endpoint := l.acpURL(req.Kind, req.ServerName, req.SessionID)
+	err := l.Supervisor.HandleStart(ctx, l.Profile, req, rep, endpoint)
 	if _, getErr := l.Supervisor.Get(req.SessionID); getErr != nil && rep.progress != nil {
 		l.streams.remove(req.SessionID)
 	}

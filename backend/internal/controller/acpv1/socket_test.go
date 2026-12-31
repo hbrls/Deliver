@@ -26,11 +26,11 @@ import (
 // workspace 100, or fails with err.
 type fakeAuth struct{ err error }
 
-func (a fakeAuth) WorkspaceForToken(_ context.Context, token string) (int64, string, error) {
+func (a fakeAuth) WorkspaceForRequest(_ *http.Request, token string) (int64, string, string, error) {
 	if token == "other" {
-		return 200, "user-1", a.err
+		return 200, "user-1", token, a.err
 	}
-	return 100, "user-1", a.err
+	return 100, "user-1", token, a.err
 }
 
 // echoEngine records the bridge's ACP frames and socket states, and lets a

@@ -45,7 +45,7 @@ func (s *Supervisor) Handle(ctx context.Context, profile string, c wire.Control,
 		if err := json.Unmarshal(c.Body, &req); err != nil {
 			return fmt.Errorf("supervisor: parse startSession: %w", err)
 		}
-		return s.handleStart(ctx, profile, req, r)
+		return s.HandleStart(ctx, profile, req, r, "")
 
 	case wire.OpKillSession:
 		var req wire.KillSession
@@ -93,7 +93,8 @@ func (s *Supervisor) Handle(ctx context.Context, profile string, c wire.Control,
 	}
 }
 
-func (s *Supervisor) handleStart(ctx context.Context, profile string, req wire.StartSession, r Reporter) error {
+// HandleStart uses the ACP endpoint supplied by the daemon link.
+func (s *Supervisor) HandleStart(ctx context.Context, profile string, req wire.StartSession, r Reporter, endpoint string) error {
 	fail := func(err error) error {
 		// The reason reaches the person, not just the log. "Working directory
 		// does not exist: /srv/app" is actionable; "failed to start" is not.
@@ -119,6 +120,7 @@ func (s *Supervisor) handleStart(ctx context.Context, profile string, req wire.S
 		ID:   req.SessionID,
 		Kind: Kind(req.Kind),
 		Params: Params{
+			ACPURL:          endpoint,
 			Workspace:       req.Workspace,
 			ServerName:      req.ServerName,
 			Model:           req.Model,

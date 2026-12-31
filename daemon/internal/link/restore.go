@@ -50,10 +50,7 @@ func Restored(ctx context.Context, dir string, sup *supervisor.Supervisor, log *
 
 // Restore starts one recorded session again and reports what happened.
 //
-// The MCP URL is not in the note — the credential is inside it — so a kind
-// that needs one cannot be restored from disk alone and is reported failed
-// with that reason. Saying so is the point: a session silently missing is
-// worse than one that says why it is not there.
+// A local gateway gets a fresh launch URL from this profile.
 func (l *Link) Restore(ctx context.Context, conn *Conn, s restore.Session) {
 	if s.Profile != l.Profile {
 		return
@@ -69,31 +66,12 @@ func (l *Link) Restore(ctx context.Context, conn *Conn, s restore.Session) {
 	}
 
 	kind := supervisor.Kind(s.Kind)
-	cmd, err := supervisor.Resolve(kind, supervisor.Params{
-		Profile:         s.Profile,
-		Workspace:       s.Workspace,
-		ServerName:      s.ServerName,
-		Model:           s.Model,
-		Effort:          s.Effort,
-		Autocompact:     s.Autocompact,
-		Agent:           s.Agent,
-		Mode:            s.Mode,
-		AllowUnverified: s.AllowUnverified,
-		ACPVersion:      s.ACPVersion,
-	})
-	if err != nil {
-		l.Log.Warn("cannot restore a session", "session", s.ID, "error", err)
-		l.Supervisor.Abandon(s.ID)
-		report(supervisor.StateFailed, err.Error())
-		return
-	}
-	// The credential is not in the note, so a kind that needs one reads the
-	// config written into its folder when it was first launched. Nothing new
-	// is written to disk here: this reuses what was already there.
+	endpoint := l.acpURL(s.Kind, s.ServerName, s.ID)
 	sess, err := l.Supervisor.Start(ctx, l.Profile, supervisor.Request{
 		ID:   s.ID,
 		Kind: kind,
 		Params: supervisor.Params{
+			ACPURL:          endpoint,
 			Workspace:       s.Workspace,
 			ServerName:      s.ServerName,
 			Model:           s.Model,
@@ -105,7 +83,7 @@ func (l *Link) Restore(ctx context.Context, conn *Conn, s restore.Session) {
 			ACPVersion:      s.ACPVersion,
 		},
 		Dir:            s.Dir,
-		ReuseMCPConfig: cmd.NeedsMCPConfig,
+		ReuseMCPConfig: endpoint == "",
 		Resume:         true,
 		Restored:       true,
 		Cols:           s.Cols,

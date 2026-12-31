@@ -498,11 +498,12 @@ func (s *Supervisor) Start(ctx context.Context, profile string, req Request) (*S
 	}
 
 	if req.Fork != nil {
-		prepare := s.PrepareDir
-		if prepare == nil {
-			prepare = PrepareForkDir
+		var dir string
+		if s.PrepareDir != nil {
+			dir, err = s.PrepareDir(prepCtx, forks, req.Fork.From, req.Fork.ID, launchProgress{sess})
+		} else {
+			dir, err = prepareForkDir(prepCtx, forks, req.Fork.From, req.Fork.ID, launchProgress{sess}, cmd.NeedsMCPConfig)
 		}
-		dir, err := prepare(prepCtx, forks, req.Fork.From, req.Fork.ID, launchProgress{sess})
 		if err == nil {
 			dir, err = workspaceDir(dir)
 		}

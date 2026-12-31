@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -93,17 +94,10 @@ func TestARestoredSessionSaysItWasRestored(t *testing.T) {
 	h := start(t, b)
 	conn := &Conn{out: make(chan []byte, 8), done: make(chan struct{})}
 
-	// Both kinds read .mcp.json from their folder, so a restored gateway needs
-	// the one that was written when it was first launched, exactly as
-	// claude-code does.
 	dir := t.TempDir()
-	if _, _, err := supervisor.WriteMCPConfig(dir, supervisor.MCPEntry{Name: "agentrq-workspace", URL: "https://agentrq.example/mcp/ws?token=test"}); err != nil {
-		t.Fatal(err)
-	}
-
 	h.link.Restore(context.Background(), conn, restore.Session{
 		ID: 9, Profile: "work", Kind: string(supervisor.KindACPGateway),
-		Dir: dir, ServerName: "agentrq-workspace", Model: "m", Agent: "a", Cols: 120, Rows: 40,
+		Dir: dir, Model: "m", Agent: "a", Cols: 120, Rows: 40,
 	})
 
 	var st wire.SessionState
@@ -116,8 +110,16 @@ func TestARestoredSessionSaysItWasRestored(t *testing.T) {
 	if !st.Restored {
 		t.Error("a restored session was not reported as restored")
 	}
-	if _, err := h.sup.Get(9); err != nil {
-		t.Errorf("the session did not come back: %v", err)
+	sess, err := h.sup.Get(9)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := url.Parse(sess.Params.ACPURL)
+	if err != nil || endpoint.Path != "/api/acp/v1" || endpoint.Query().Get("sessionId") != "9" || endpoint.Query().Get("userId") != "u1" || len(endpoint.Query()) != 2 {
+		t.Fatal("missing local launch parameters")
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatalf("restored folder = %v, %v", entries, err)
 	}
 	// And its terminal opens on the command it came back as.
 	p, ok := h.link.streams.get(9)

@@ -829,3 +829,27 @@ func TestAForkFolderWhoseOriginCannotBeRemovedStays(t *testing.T) {
 		t.Errorf("the folder went: %v", err)
 	}
 }
+
+func TestLocalACPForkDoesNotCopyOrWriteMCPConfig(t *testing.T) {
+	st := &recordingStarter{}
+	s := New(st.start, 0, 0)
+	s.Home = t.TempDir()
+	from := t.TempDir()
+	const other = `{"mcpServers":{"tools":{"command":"other"}}}`
+	writeFile(t, filepath.Join(from, MCPConfigName), other)
+	req := forkRequest(t, 1, from)
+	req.Kind = KindACPGateway
+	req.Params = Params{Agent: "kilo", ACPURL: "ws://127.0.0.1/api/acp/v1"}
+	req.MCPURL = ""
+	sess, err := s.Start(t.Context(), "work", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Kill(1)
+	if _, err := os.Stat(filepath.Join(sess.Dir, MCPConfigName)); !os.IsNotExist(err) {
+		t.Fatalf("fork config: %v", err)
+	}
+	if got := readFile(t, filepath.Join(from, MCPConfigName)); got != other {
+		t.Fatal("parent config changed")
+	}
+}

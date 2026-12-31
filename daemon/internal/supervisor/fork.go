@@ -68,7 +68,11 @@ func ForkBranch(id string) string { return "agentrq/fork-" + id }
 // Each step is a notice on out before it runs, and what git prints goes to out
 // as it prints it. Cancelling ctx stops the checkout; a worktree that was not
 // finished is removed, so a relaunch does not take it for a finished fork.
-func PrepareForkDir(ctx context.Context, forks, from, id string, out Progress) (dir string, err error) {
+func PrepareForkDir(ctx context.Context, forks, from, id string, out Progress) (string, error) {
+	return prepareForkDir(ctx, forks, from, id, out, true)
+}
+
+func prepareForkDir(ctx context.Context, forks, from, id string, out Progress, includeMCP bool) (dir string, err error) {
 	if out == nil {
 		out = discardProgress{}
 	}
@@ -115,7 +119,7 @@ func PrepareForkDir(ctx context.Context, forks, from, id string, out Progress) (
 	if err != nil {
 		return "", err
 	}
-	copyAgentConfig(from, dir, out)
+	copyAgentConfig(from, dir, out, includeMCP)
 	// Best effort: without the record the fork's folder is only never given
 	// its parent's trust.
 	_ = writePrivate(forks, forkOrigin(forks, id), ".origin-*", []byte(from))
